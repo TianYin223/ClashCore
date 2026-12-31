@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light only">
+<title>ClashCore</title>
+<style>
+:root{
+  --bg:#f5f5f7;--surface:rgba(255,255,255,.86);--surface-solid:#fff;--text:#1d1d1f;--secondary:#6e6e73;--tertiary:#8e8e93;
+  --line:rgba(60,60,67,.10);--blue:#007aff;--green:#34c759;--orange:#ff9f0a;--red:#ff3b30;--purple:#5856d6;
+  --fill:rgba(118,118,128,.11);--shadow:0 18px 48px rgba(0,0,0,.065),0 2px 8px rgba(0,0,0,.035);--radius:24px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg);color-scheme:light only;scroll-behavior:smooth}
+body{
+  margin:0;min-height:100vh;padding:0;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Helvetica Neue",Helvetica,Arial,sans-serif;
+  font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;font-optical-sizing:auto;
+  background:
+    radial-gradient(900px 520px at 88% -8%,rgba(0,122,255,.11),transparent 64%),
+    radial-gradient(720px 480px at -14% 18%,rgba(88,86,214,.075),transparent 64%),
+    var(--bg);
+  background-attachment:fixed;
+}
+.topbar{position:sticky;top:0;z-index:40;padding:calc(env(safe-area-inset-top) + 12px) 0 10px;background:rgba(245,245,247,.76);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px)}
+.topbar::after{content:"";display:block;position:absolute;left:0;right:0;bottom:-18px;height:18px;background:linear-gradient(to bottom,rgba(245,245,247,.55),transparent);pointer-events:none}
+.topbar-inner{max-width:720px;margin:0 auto;padding:0 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.brand-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:#fff;font-size:19px;font-weight:800;letter-spacing:-.04em;background:linear-gradient(145deg,#5ac8fa 0%,#007aff 58%,#5856d6 100%);box-shadow:0 8px 20px rgba(0,122,255,.24),inset 0 1px 0 rgba(255,255,255,.45);flex:0 0 auto}
+.brand-copy{min-width:0}
+.brand-title{font-size:23px;font-weight:800;line-height:1.05;letter-spacing:-.035em}
+.brand-sub{display:flex;align-items:center;gap:6px;margin-top:5px;color:var(--secondary);font-size:12.5px;min-width:0}
+.brand-sub #hdSub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--tertiary);flex:0 0 auto;transition:background .25s,box-shadow .25s}
+.dot.on{background:var(--green);box-shadow:0 0 0 4px rgba(52,199,89,.12)}
+.dot.warn{background:var(--orange);box-shadow:0 0 0 4px rgba(255,159,10,.12)}
+.top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.icon-btn{width:38px;height:38px;border:0;border-radius:50%;display:grid;place-items:center;background:rgba(118,118,128,.11);color:#3c3c43;cursor:pointer;transition:transform .16s ease,background .2s}
+.icon-btn:active{transform:scale(.93);background:rgba(118,118,128,.18)}
+.icon-btn svg{width:18px;height:18px}
+.wrap{max-width:720px;margin:0 auto;padding:4px 16px 122px}
+#view{animation:viewIn .3s cubic-bezier(.22,.82,.28,1)}
+@keyframes viewIn{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.sec{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px 9px;color:var(--secondary);font-size:12px;font-weight:700;letter-spacing:.075em;text-transform:uppercase}
+.sec .mini{text-transform:none;letter-spacing:0}
+.card{background:var(--surface-solid);border-radius:var(--radius);margin:0 0 18px;overflow:hidden;box-shadow:var(--shadow),0 0 0 .5px rgba(0,0,0,.035);transition:transform .16s ease,box-shadow .16s ease}
+.hero-card{position:relative;overflow:hidden;margin:4px 0 20px;padding:22px;border-radius:28px;background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(239,247,255,.92));box-shadow:var(--shadow),0 0 0 .5px rgba(0,0,0,.035)}
+.hero-card::before{content:"";position:absolute;width:240px;height:240px;border-radius:50%;right:-90px;top:-140px;background:radial-gradient(circle,rgba(0,122,255,.16),transparent 68%);pointer-events:none}
+.hero-card::after{content:"";position:absolute;width:160px;height:160px;border-radius:50%;left:-80px;bottom:-120px;background:radial-gradient(circle,rgba(88,86,214,.10),transparent 68%);pointer-events:none}
+.hero-head{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--secondary)}
+.status-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;background:rgba(118,118,128,.10);color:var(--secondary)}
+.status-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.status-pill.on{color:#248a3d;background:rgba(52,199,89,.14)}
+.status-pill.warn{color:#b25e00;background:rgba(255,159,10,.15)}
+.status-pill.bad{color:#c9271d;background:rgba(255,59,48,.13)}
+.hero-title{position:relative;z-index:1;margin-top:18px;font-size:32px;line-height:1.08;font-weight:800;letter-spacing:-.045em}
+.hero-sub{position:relative;z-index:1;margin-top:8px;color:var(--secondary);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero-metrics{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:20px}
+.metric{display:flex;flex-direction:column;gap:4px;min-width:0;padding:11px 12px;border-radius:16px;background:rgba(255,255,255,.72);box-shadow:0 4px 14px rgba(0,0,0,.035),inset 0 0 0 1px rgba(255,255,255,.8)}
+.metric span{font-size:11px;color:var(--tertiary);white-space:nowrap}
+.metric strong{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row{display:flex;align-items:center;gap:12px;padding:13px 18px;min-height:54px}
+.row+.row{border-top:1px solid var(--line)}
+.row[data-act]{cursor:pointer}
+.row[data-act]:active{background:rgba(0,0,0,.035)}
+.grow{flex:1;min-width:0}
+.t{font-size:15.5px;font-weight:550}
+.d{font-size:12.5px;color:var(--tertiary);margin-top:2px;line-height:1.35}
+.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v{font-size:13.5px;color:#3c3c43;max-width:58%;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v.ok{color:#248a3d;font-weight:650}.v.warn{color:#b25e00;font-weight:650}.v.bad{color:#c9271d;font-weight:650}
+.empty{padding:36px 20px;text-align:center;color:var(--tertiary);font-size:14px}
+.pad{padding:15px 16px;display:flex;flex-direction:column;gap:10px}
+.pad .row{padding:6px 2px;min-height:0;border:0}
+.sw{position:relative;display:inline-block;width:50px;height:30px;flex:0 0 auto}
+.sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;z-index:2;cursor:pointer}
+.sw span{position:absolute;inset:0;background:#e9e9eb;border-radius:999px;transition:background .25s;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.04)}
+.sw span::after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.17),0 0 0 .5px rgba(0,0,0,.04);transition:transform .32s cubic-bezier(.32,.72,.35,1)}
+.sw input:checked+span{background:var(--green)}
+.sw input:checked+span::after{transform:translateX(20px)}
+.sw.big{width:57px;height:34px}.sw.big span::after{width:30px;height:30px}.sw.big input:checked+span::after{transform:translateX(23px)}
+.inp{width:100%;border:0;background:var(--fill);border-radius:13px;padding:12px 14px;font:inherit;font-size:15px;color:var(--text);outline:none;transition:box-shadow .2s,background .2s}
+.inp::placeholder{color:#9a9aa0}.inp:focus{box-shadow:0 0 0 2px rgba(0,122,255,.38);background:#fff}
+.btn{border:0;font:inherit;font-weight:650;font-size:14px;padding:10px 16px;border-radius:13px;background:var(--blue);color:#fff;cursor:pointer;transition:transform .16s ease,opacity .16s ease,background .2s;will-change:transform}
+.btn:active{transform:scale(.97);opacity:.78}
+.btn.full{width:100%;padding:12px 16px;font-size:15px}
+.btn.ghost{background:rgba(0,122,255,.10);color:var(--blue)}
+.btn.gray{background:var(--fill);color:var(--text)}
+.btn.sm{padding:7px 13px;font-size:13px;border-radius:11px}
+.btn.danger{background:rgba(255,59,48,.12);color:var(--red)}
+.btn.warn{background:rgba(255,159,10,.14);color:#a65a00}
+.mini{font-size:12.5px;color:var(--blue);font-weight:650;padding:5px 7px;border-radius:9px;background:transparent;border:0}
+.mini:active{background:rgba(0,122,255,.10)}
+.badge{font-size:12px;font-weight:650;color:#248a3d;background:rgba(52,199,89,.13);padding:4px 9px;border-radius:9px;white-space:nowrap}
+.badge.off{color:var(--secondary);background:var(--fill)}
+.ck{width:19px;height:19px;color:var(--blue);flex:0 0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:15px 17px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:rgba(0,122,255,.09);color:#0066d6;border-radius:999px;padding:7px 12px;font-size:13.5px;font-weight:550;animation:chipIn .24s ease both}
+.chip.direct{background:rgba(118,118,128,.10);color:#3c3c43}
+@keyframes chipIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+.chip button{border:0;background:transparent;color:currentColor;font-size:17px;line-height:1;padding:0 0 0 2px;cursor:pointer}
+.ico-wrap{width:38px;height:38px;flex:0 0 auto}
+.ico{width:38px;height:38px;border-radius:10px;object-fit:cover;background:var(--fill);display:block}
+.ico.ph{display:flex;align-items:center;justify-content:center;color:var(--secondary);font-weight:700;font-size:16px}
+.approw{padding:9px 15px;min-height:58px}
+.logbox{margin:0;padding:14px 18px;font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11px;line-height:1.6;color:#4a4a4f;white-space:pre-wrap;word-break:break-all;max-height:230px;overflow:auto;background:linear-gradient(to bottom,#fff,rgba(250,250,252,.92))}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 94px);transform:translate3d(-50%,14px,0);background:rgba(255,255,255,.94);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border-radius:15px;box-shadow:0 14px 36px rgba(0,0,0,.16),0 0 0 .5px rgba(0,0,0,.06);padding:10px 18px;font-size:14px;font-weight:550;opacity:0;pointer-events:none;transition:opacity .2s,transform .26s cubic-bezier(.22,.82,.28,1);z-index:80;max-width:82vw;text-align:center}
+.toast.on{opacity:1;transform:translate3d(-50%,0,0)}
+.foot{text-align:center;color:var(--tertiary);font-size:12px;padding:8px 0 4px}
+.tabbar{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:60;width:min(700px,calc(100% - 24px));transform:translateX(-50%);display:flex;padding:6px;border-radius:26px;background:rgba(255,255,255,.82);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);box-shadow:0 14px 40px rgba(0,0,0,.13),0 0 0 .5px rgba(0,0,0,.05);overflow:hidden}
+#seg button{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;font:inherit;font-size:11px;font-weight:650;color:#7c7c80;padding:6px 0 5px;border-radius:19px;cursor:pointer;white-space:nowrap;transition:color .2s}
+#seg button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#seg button.on{color:var(--blue)}
+#seg .pill{position:absolute;z-index:1;top:6px;bottom:6px;left:6px;width:calc(20% - 1.2px);background:#fff;border-radius:19px;box-shadow:0 3px 12px rgba(0,0,0,.10),0 0 0 .5px rgba(0,0,0,.04);transform:translate3d(0,0,0);will-change:transform}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#view{animation:none!important}}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){.topbar,.tabbar,.toast{background:#fff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.card,.hero-card{box-shadow:0 0 0 1px rgba(0,0,0,.12)!important}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-icon">C</div>
+      <div class="brand-copy">
+        <div class="brand-title">ClashCore</div>
+        <div class="brand-sub"><span class="dot" id="dot"></span><span id="hdSub">正在读取…</span></div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" data-act="refresh" aria-label="刷新"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.8-3.5L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14.8 3.5L20 15"/><path d="M20 20v-5h-5"/></svg></button>
+      <label class="sw big"><input type="checkbox" id="master"><span></span></label>
+    </div>
+  </div>
+</header>
+<div class="wrap">
+  <main id="view"></main>
+  <div class="foot" id="foot"></div>
+</div>
+<nav class="tabbar" id="seg">
+  <i class="pill" id="pill"></i>
+  <button data-tab="home" class="on"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>概览</span></button>
+  <button data-tab="subs"><svg viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 17.5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>订阅</span></button>
+  <button data-tab="apps"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg><span>应用</span></button>
+  <button data-tab="sites"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.2 2.1 3.4 4.8 3.4 8s-1.2 5.9-3.4 8c-2.2-2.1-3.4-4.8-3.4-8S9.8 6.1 12 4z"/></svg><span>网站</span></button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 1.7-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-2.4v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1-1.7-1.7.1-.1A1.7 1.7 0 0 0 6.2 15a1.7 1.7 0 0 0-1.6-1H4.4v-2.4h.2a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 1.7-1.7.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6v-.2H13v.2a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.7 1.7-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2V14h-.2a1.7 1.7 0 0 0-1.5 1z"/></svg><span>设置</span></button>
+</nav>
+<div id="toast" class="toast"></div>
+<script>
+"use strict";
+var CTL='sh /data/adb/modules/clashcore/scripts/ctl.sh';
+var STATE='/data/adb/clash/state';
+var TABS=['home','subs','apps','sites','settings'];
+var S={},subs=[],nodes=[],apps=[],sel=new Set(),selDirect=new Set(),sites=[],directSites=[];
+var tab='home',sysApps=false,appsLoadedKey='',q='',lat={},logText='',appLimit=80;
+var tempSubName='',tempSubUrl='',tempSite='',tempDirectSite='',tempCoreUrl='',confirmDel='',confirmRestore='',lastBackup='';
+var backups=[],conns=null,connSummary={},dnsInfo={},coreInfo='';
+var pmBridge=null;
+try{if(window.ksu&&typeof window.ksu.pm==='function'){var _pm=window.ksu.pm();if(_pm&&typeof _pm.listPackages==='function')pmBridge=_pm;}}catch(e){pmBridge=null;}
+
+function rawExec(cmd,timeoutMs){
+  return new Promise(function(resolve){
+    var settled=false,timer=null,cb='__ksu_cb_'+Math.random().toString(36).slice(2);
+    function fin(errno,stdout,stderr){
+      if(settled)return;settled=true;if(timer)clearTimeout(timer);
+      resolve({code:Number(errno)||0,out:String(stdout==null?'':stdout),err:String(stderr==null?'':stderr)});
+      try{delete window[cb];}catch(e){}
+    }
+    window[cb]=fin;
+    timer=setTimeout(function(){if(!settled)fin(124,'','timeout');},timeoutMs||60000);
+    try{
+      if(!window.ksu||typeof window.ksu.exec!=='function'){fin(1,'','ksu bridge unavailable');return;}
+      var r=window.ksu.exec(cmd,JSON.stringify({}),cb);
+      if(r&&typeof r.then==='function')r.then(function(v){fin(v&&v.errno,v&&v.stdout,v&&v.stderr);}).catch(function(e){fin(1,'',String(e));});
+      else if(r&&typeof r==='object'&&('stdout'in r))fin(r.errno,r.stdout,r.stderr);
+    }catch(e){fin(1,'',String(e));}
+  });
+}
+function ctl(args,timeoutMs){return rawExec(CTL+' '+args,timeoutMs);}
+function sh(cmd){return rawExec(cmd);}
+function $(s){return document.querySelector(s);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function b64(str){var u=new TextEncoder().encode(str),s='';for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s);}
+function parseKV(text){var o={};String(text||'').split('\n').forEach(function(l){var i=l.indexOf('=');if(i>0)o[l.slice(0,i).trim()]=l.slice(i+1).trim();});return o;}
+function ck(){return '<svg class="ck" viewBox="0 0 24 24" fill="none"><path d="M5 12.6l4.6 4.6L19 7.6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';}
+function fmtTime(t){if(!t)return'未更新';var d=new Date(t*1000),diff=(Date.now()-d.getTime())/1000;if(diff<60)return'刚刚更新';if(diff<3600)return Math.floor(diff/60)+' 分钟前更新';if(diff<86400)return Math.floor(diff/3600)+' 小时前更新';return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' 更新';}
+var toastTimer=null;
+function toast(msg){var el=$('#toast');el.textContent=msg;el.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.classList.remove('on');},2100);}
+function normSite(s){
+  s=String(s||'').trim().toLowerCase();
+  if(!s)return'';
+  s=s.replace(/^[a-z]+:\/\//,'');
+  if(/^[0-9a-f:.]+\/[0-9]+$/i.test(s))return s;
+  s=s.split('/')[0].split('?')[0].split(':')[0];
+  s=s.replace(/^\*\./,'').replace(/^\./,'');
+  if(!/^[a-z0-9.-]+$/.test(s)||s.indexOf('.')<0)return'';
+  return s;
+}
+
+async function loadApps(){
+  var key=sysApps?'all':'user';if(appsLoadedKey===key)return;
+  var list=[];
+  if(pmBridge){
+    try{
+      var pkgs=JSON.parse(pmBridge.listPackages(key)||'[]');
+      var infos=JSON.parse(pmBridge.getPackagesInfo(JSON.stringify(pkgs))||'[]'),by={};
+      for(var i=0;i<infos.length;i++){var it=infos[i];if(!it||!it.packageName||it.error)continue;var cur=by[it.packageName];if(!cur||(cur.uid==null&&it.uid!=null))by[it.packageName]=it;}
+      Object.keys(by).forEach(function(p){var it=by[p];list.push({pkg:p,label:it.appLabel||p,uid:it.uid==null?'':String(it.uid),icon:'ksu://icon/'+p});});
+    }catch(e){list=[];}
+  }
+  if(!list.length){
+    var r=await ctl(sysApps?'apps-all':'apps');
+    list=r.out.split('\n').filter(function(x){return x.trim();}).map(function(l){var p=l.split('|');return{pkg:p[0],label:p[0],uid:p[1]||'',icon:null};});
+  }
+  list.sort(function(a,b){return String(a.label).localeCompare(String(b.label),'zh-Hans-CN')||a.pkg.localeCompare(b.pkg);});
+  apps=list;appsLoadedKey=key;
+}
+function parseLists(r){
+  sel=new Set((r[0].out||'').split('\n').filter(function(x){return x.trim();}));
+  sites=(r[1].out||'').split('\n').filter(function(x){return x.trim();});
+  directSites=(r[2].out||'').split('\n').filter(function(x){return x.trim();});
+  selDirect=new Set((r[3]&&r[3].out||'').split('\n').filter(function(x){return x.trim();}));
+}
+function activeSet(){return S.mode==='global'?selDirect:sel;}
+function appCountText(){return S.mode==='global'?(selDirect.size+' 个应用直连 · 其余走代理'):(sel.size+' 个应用走代理 · 未勾选直连');}
+async function refresh(animate){
+  var r=await Promise.all([ctl('status'),ctl('subs'),ctl('nodes'),ctl('log 24'),ctl('backups')]);
+  parseStatus(r[0].out);
+  subs=(r[1].out||'').split('\n').filter(function(x){return x.trim();}).map(function(l){var p=l.split('|');return{id:p[0],name:p[1]||'',updated:Number(p[2])||0,active:p[3]==='1'};});
+  nodes=(r[2].out||'').split('\n').filter(function(x){return x.trim();});
+  logText=r[3].out||'';
+  backups=(r[4].out||'').split('\n').filter(function(x){return x.trim();});
+  var f=await Promise.all([sh('cat '+STATE+'/apps.txt 2>/dev/null'),sh('cat '+STATE+'/sites.txt 2>/dev/null'),sh('cat '+STATE+'/direct_sites.txt 2>/dev/null'),sh('cat '+STATE+'/apps_direct.txt 2>/dev/null')]);
+  parseLists(f);
+  await loadApps();
+  render(animate!==false);
+}
+function parseStatus(text){S=parseKV(text);}
+function fmtBytes(n){
+  n=Number(n)||0;if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';if(n<1073741824)return (n/1048576).toFixed(1)+' MB';return (n/1073741824).toFixed(2)+' GB';
+}
+function hdInfo(){
+  if(S.enabled!=='1')return{txt:'代理已关闭 · 流量直连',cls:''};
+  if(S.running==='1')return{txt:'运行中 · '+(S.node||'自动选择')+' · '+(S.iface||'接口未知'),cls:'on'};
+  if(S.ready!=='1')return{txt:'已开启 · 等待添加订阅',cls:'warn'};
+  return{txt:'已开启 · 内核未运行'+(S.error?' · '+S.error:''),cls:'warn'};
+}
+function row(label,value,cls){return '<div class="row"><div class="grow"><div class="t">'+esc(label)+'</div></div><div class="v '+(cls||'')+'">'+esc(value)+'</div></div>';}
+function viewHome(){
+  var nodeName=S.node||'自动选择',h='',running=S.running==='1',enabled=S.enabled==='1';
+  var statusLabel=!enabled?'已关闭':(running?'运行中':'等待内核');
+  var statusCls=!enabled?'':(running?'on':(S.ready!=='1'?'warn':'bad'));
+  var heroSub=!enabled?'代理已关闭，所有流量直连':(S.subname?('当前订阅 '+S.subname+' · '+nodeName):'尚未添加订阅');
+  h+='<section class="hero-card">';
+  h+='<div class="hero-head"><div class="eyebrow">ClashCore · 网络状态</div><span class="status-pill '+statusCls+'">'+statusLabel+'</span></div>';
+  h+='<div class="hero-title">'+esc(enabled?(running?'代理运行中':'内核未运行'):'网络直连')+'</div>';
+  h+='<div class="hero-sub">'+esc(heroSub)+'</div>';
+  h+='<div class="hero-metrics"><div class="metric"><span>代理引擎</span><strong>'+(S.engine==='tproxy'?'无 TUN':'TUN')+'</strong></div><div class="metric"><span>出口接口</span><strong>'+esc(S.iface||'—')+'</strong></div><div class="metric"><span>分流模式</span><strong>'+(S.mode==='global'?'全局代理':'白名单')+'</strong></div></div></section>';
+  h+='<div class="sec">状态</div><section class="card">';
+  h+=row('内核',S.running==='1'?'运行中':'已停止',S.running==='1'?'ok':'');
+  h+=row('当前订阅',S.subname||'未添加');
+  h+=row('当前节点',nodeName);
+  h+=row('出口接口',S.iface||'未探测',S.iface?'ok':'warn');
+  h+=row('TUN',S.tun==='1'?'已创建':'未创建',S.tun==='1'?'ok':'warn');
+  h+=row('代理引擎',S.engine==='tproxy'?'无 TUN 隐身':'TUN');
+  h+=row('分流模式',S.mode==='global'?'全局代理':'白名单');
+  h+=row('分流','应用 '+(S.apps||0)+' · 网站 '+(S.sites||0)+' · 直连 '+(S.direct_sites||0));
+  if(S.error)h+=row('最近错误',S.error,'bad');
+  h+='</section>';
+  h+='<div class="sec">节点</div><section class="card">';
+  h+='<div class="row" data-act="node" data-name="自动选择"><div class="grow"><div class="t">自动选择</div><div class="d">按延迟自动选最快节点</div></div>'+(nodeName==='自动选择'?ck():'')+'</div>';
+  for(var i=0;i<nodes.length;i++){
+    var n=nodes[i],d=lat[n],right='';
+    if(d)right+='<span class="badge">'+d+'ms</span>';
+    else right+='<button class="mini" data-act="speed" data-name="'+esc(n)+'">测速</button>';
+    if(nodeName===n)right+=ck();
+    h+='<div class="row" data-act="node" data-name="'+esc(n)+'"><div class="grow"><div class="t ell">'+esc(n)+'</div></div>'+right+'</div>';
+  }
+  if(!nodes.length)h+='<div class="empty">还没有可用节点，先在「订阅」里添加订阅</div>';
+  h+='</section>';
+  h+='<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>日志</span><button class="mini" data-act="refresh">刷新</button></div><section class="card"><pre class="logbox">'+esc(logText||'（暂无）')+'</pre></section>';
+  return h;
+}
+function viewSubs(){
+  var h='<div class="sec">订阅（'+subs.length+'）</div>';
+  if(!subs.length)h+='<section class="card"><div class="empty">还没有订阅，在下面添加第一个</div></section>';
+  for(var i=0;i<subs.length;i++){
+    var s=subs[i];
+    h+='<section class="card"><div class="row"><div class="grow"><div class="t ell">'+esc(s.name||s.id)+'</div><div class="d">'+esc(fmtTime(s.updated))+(s.active?' · 正在使用':'')+'</div></div>';
+    h+=s.active?'<span class="badge">当前</span>':'<button class="btn ghost sm" data-act="subuse" data-id="'+esc(s.id)+'">使用</button>';
+    h+='</div><div class="row"><button class="btn gray sm" data-act="subupd" data-id="'+esc(s.id)+'">更新</button><button class="btn sm '+(confirmDel===s.id?'danger':'gray')+'" data-act="subdel" data-id="'+esc(s.id)+'">'+(confirmDel===s.id?'再点一次删除':'删除')+'</button></div></section>';
+  }
+  h+='<div class="sec">添加订阅</div><section class="card pad"><input id="subName" class="inp" placeholder="名称（可选）" value="'+esc(tempSubName)+'" autocomplete="off"><input id="subUrl" class="inp" placeholder="https://…?format=clash" value="'+esc(tempSubUrl)+'" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn full" data-act="subadd">添加订阅</button></section>';
+  return h;
+}
+function appFiltered(){
+  var qq=q.trim().toLowerCase();
+  return apps.filter(function(a){return !qq||(a.label||'').toLowerCase().indexOf(qq)>=0||a.pkg.toLowerCase().indexOf(qq)>=0;});
+}
+function appRows(){
+  var list=appFiltered(),slice=list.slice(0,appLimit);
+  if(!list.length)return'<div class="empty">没有匹配的应用</div>';
+  var h=slice.map(function(a){
+    var ico=a.icon?'<img class="ico" src="'+a.icon+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':'<span class="ico ph">'+esc(String(a.label||a.pkg||'?').slice(0,1).toUpperCase())+'</span>';
+    return '<div class="row approw"><div class="ico-wrap">'+ico+'</div><div class="grow"><div class="t ell">'+esc(a.label||a.pkg)+'</div><div class="d ell">'+esc(a.pkg)+'</div></div><label class="sw"><input type="checkbox" data-app="'+esc(a.pkg)+'"'+(activeSet().has(a.pkg)?' checked':'')+'><span></span></label></div>';
+  }).join('');
+  if(list.length>appLimit)h+='<div class="row"><button class="btn ghost full sm" data-act="appmore">显示更多（剩余 '+(list.length-appLimit)+'）</button></div>';
+  return h;
+}
+function viewApps(){
+  return '<div class="sec">应用</div><section class="card"><div class="row"><div class="grow"><div class="t">全局代理</div><div class="d">开启后未勾选应用走代理；下方勾选的应用强制直连</div></div><label class="sw"><input type="checkbox" id="modeSw"'+(S.mode==='global'?' checked':'')+'><span></span></label></div></section><section class="card pad"><input id="appQ" class="inp" placeholder="搜索应用" value="'+esc(q)+'" autocapitalize="off" autocomplete="off"><div class="row"><div class="grow"><div class="t" style="font-size:15px">显示系统应用</div></div><label class="sw"><input type="checkbox" id="sysSw"'+(sysApps?' checked':'')+'><span></span></label></div></section><div class="sec" id="appCount">'+appCountText()+'</div><section class="card" id="appList">'+appRows()+'</section>';
+}
+function siteRows(list,type){
+  if(!list.length)return '<section class="card"><div class="empty">还没有'+(type==='direct'?'直连':'代理')+'网站</div></section>';
+  return '<section class="card"><div class="chips">'+list.map(function(d){return '<span class="chip '+(type==='direct'?'direct':'')+'">'+esc(d)+'<button data-act="'+(type==='direct'?'directsitedel':'sitedel')+'" data-name="'+esc(d)+'">×</button></span>';}).join('')+'</div></section>';
+}
+function viewSites(){
+  var h='<div class="sec">代理网站（'+sites.length+'）</div><section class="card pad"><input id="siteIn" class="inp" placeholder="youtube.com 或 *.example.com 或 IP/CIDR" value="'+esc(tempSite)+'" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn full" data-act="siteadd">添加代理网站</button></section>'+siteRows(sites,'proxy');
+  h+='<div class="sec">直连网站（'+directSites.length+'）</div><section class="card pad"><input id="directSiteIn" class="inp" placeholder="baidu.com" value="'+esc(tempDirectSite)+'" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn full gray" data-act="directsiteadd">添加直连网站</button></section>'+siteRows(directSites,'direct');
+  return h;
+}
+function viewSettings(){
+  var h='<div class="sec">高级设置</div><section class="card">';
+  h+='<div class="row"><div class="grow"><div class="t">启用 IPv6</div><div class="d">默认关闭；不确定就保持关闭</div></div><label class="sw"><input type="checkbox" id="ipv6Sw"'+(S.ipv6==='1'?' checked':'')+'><span></span></label></div>';
+  h+='<div class="row"><div class="grow"><div class="t">自动更新订阅</div><div class="d">每多少小时检查一次订阅</div></div><input id="autoHours" class="inp" style="width:82px;padding:8px;text-align:center" inputmode="numeric" value="'+esc(S.autoupdate||'24')+'"><span class="d">小时</span><button class="btn ghost sm" data-act="savehours">保存</button></div>';
+  h+='<div class="row"><div class="grow"><div class="t">隐身模式（无 TUN）</div><div class="d">关闭 TUN、无 fake-IP，使用透明重定向；仅白名单模式可用</div></div><label class="sw"><input type="checkbox" id="engineSw"'+(S.engine==='tproxy'?' checked':'')+'><span></span></label></div>';
+  h+='</section>';
+  h+='<div class="sec">诊断与恢复</div><section class="card"><div class="row"><div class="grow"><div class="t">配置检查</div><div class="d">用 mihomo -t 验证当前配置</div></div><button class="btn ghost sm" data-act="validate">检查</button></div><div class="row"><div class="grow"><div class="t">恢复网络</div><div class="d">关闭代理并停止 TUN（不会删除订阅）</div></div><button class="btn warn sm" data-act="recover">恢复</button></div><div class="row"><div class="grow"><div class="t">备份配置</div><div class="d">导出订阅、规则和当前配置到本机</div></div><button class="btn ghost sm" data-act="backup">备份</button></div><div class="row"><div class="grow"><div class="t">活动连接</div><div class="d">当前 mihomo 连接和流量</div></div><button class="btn ghost sm" data-act="connections">'+(conns?'刷新':'查看')+'</button></div><div class="row"><div class="grow"><div class="t">DNS / 内核信息</div><div class="d">Private DNS 与 mihomo 版本</div></div><button class="btn ghost sm" data-act="diag">读取</button></div></section>';
+  if(dnsInfo.private_dns_mode)h+='<section class="card">'+row('Private DNS',dnsInfo.private_dns_mode+(dnsInfo.private_dns_specifier?' · '+dnsInfo.private_dns_specifier:''))+row('DNS 属性',dnsInfo.dns_props||'未知')+(coreInfo?row('mihomo',coreInfo):'')+'</section>';
+  if(conns){
+    var cl=(conns.connections||[]),totalD=connSummary.downloadTotal||conns.downloadTotal||0,totalU=connSummary.uploadTotal||conns.uploadTotal||0;
+    h+='<div class="sec">活动连接（'+cl.length+'）· ↓'+fmtBytes(totalD)+' · ↑'+fmtBytes(totalU)+'</div><section class="card">';
+    if(!cl.length)h+='<div class="empty">当前没有活动连接</div>';
+    else h+=cl.slice(0,30).map(function(c){var m=c.metadata||{},host=m.host||m.destinationIP||'unknown',chain=(c.chains||[]).join(' → ');return '<div class="row"><div class="grow"><div class="t ell">'+esc(host)+'</div><div class="d ell">'+esc((m.network||'')+' · '+(c.rule||'')+' · '+chain)+'</div></div><div class="v">↓'+fmtBytes(c.download)+' ↑'+fmtBytes(c.upload)+'</div></div>';}).join('');
+    h+='</section>';
+  }
+  if(lastBackup)h+='<section class="card"><div class="pad"><div class="d">上次备份：'+esc(lastBackup)+'</div></div></section>';
+  if(backups.length){h+='<div class="sec">历史备份（'+backups.length+'）</div><section class="card">'+backups.slice().reverse().map(function(b){return '<div class="row"><div class="grow"><div class="t ell">'+esc(b)+'</div></div><button class="btn sm '+(confirmRestore===b?'danger':'gray')+'" data-act="restore" data-name="'+esc(b)+'">'+(confirmRestore===b?'再点恢复':'恢复')+'</button></div>';}).join('')+'</section>';}
+  h+='<div class="sec">内核升级</div><section class="card pad"><input id="coreUrl" class="inp" placeholder="mihomo-...gz 或原始二进制 URL" value="'+esc(tempCoreUrl)+'" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn full gray" data-act="coreupdate">下载并更新内核</button><div class="d">失败会自动恢复旧内核；请确认来源可信。</div></section>';
+  h+='<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>服务日志</span><button class="mini" data-act="refresh">刷新</button></div><section class="card"><pre class="logbox">'+esc(logText||'（暂无）')+'</pre></section>';
+  return h;
+}
+function updateHeader(){
+  var info=hdInfo(),m=$('#master');if(m)m.checked=S.enabled==='1';
+  var hs=$('#hdSub');if(hs)hs.textContent=info.txt;
+  var d=$('#dot');if(d)d.className='dot'+(info.cls?' '+info.cls:'');
+}
+var pillX=0,pillTarget=0,pillVel=0,pillFrame=null,pillLast=0,pillReady=false;
+function setPillX(x){var p=$('#pill');if(p)p.style.transform='translate3d('+x+'%,0,0)';}
+function movePill(index,animate){
+  pillTarget=index*100;
+  if(!animate||!pillReady||window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){pillX=pillTarget;pillVel=0;pillReady=true;setPillX(pillX);return;}
+  if(Math.abs(pillTarget-pillX)<0.05&&pillFrame===null){setPillX(pillX);return;}
+  if(pillFrame!==null)return;
+  pillLast=performance.now();
+  function step(now){
+    var dt=Math.min(Math.max((now-pillLast)/1000,0),.032);pillLast=now;
+    var acc=190*(pillTarget-pillX)-26*pillVel;
+    pillVel+=acc*dt;pillX+=pillVel*dt;
+    if(Math.abs(pillTarget-pillX)<.05&&Math.abs(pillVel)<.5){pillX=pillTarget;pillVel=0;setPillX(pillX);pillFrame=null;return;}
+    setPillX(pillX);pillFrame=requestAnimationFrame(step);
+  }
+  pillFrame=requestAnimationFrame(step);
+}
+function render(animate){
+  updateHeader();
+  var btns=document.querySelectorAll('#seg button');
+  for(var i=0;i<btns.length;i++)btns[i].classList.toggle('on',btns[i].dataset.tab===tab);
+  movePill(TABS.indexOf(tab),animate!==false);
+  var v=$('#view');var html='';
+  if(tab==='home')html=viewHome();else if(tab==='subs')html=viewSubs();else if(tab==='apps')html=viewApps();else if(tab==='sites')html=viewSites();else html=viewSettings();
+  v.innerHTML=html;
+  if(animate!==false){v.style.animation='none';void v.offsetWidth;v.style.animation='';}
+  var f=$('#foot');if(f)f.textContent='ClashCore '+(S.version||'')+' · 仅勾选的应用和网站走代理';
+}
+function updateAppList(){var l=$('#appList');if(l)l.innerHTML=appRows();}
+async function applyNow(msg){
+  toast('正在应用…');
+  var r=await ctl('apply');
+  await refresh();
+  if(r.code!==0||(S.enabled==='1'&&S.ready==='1'&&S.running!=='1'))toast('应用失败，查看日志或点恢复网络');
+  else toast(msg||'已应用');
+}
+var applyTimer=null;
+function scheduleApply(){clearTimeout(applyTimer);applyTimer=setTimeout(function(){applyNow('已应用');},650);}
+async function setPower(on){
+  toast('正在应用…');await ctl('enable '+(on?'1':'0'));await refresh();
+  if(on&&S.ready!=='1')toast('已开启，但还没有可用订阅');else toast(on?'代理已开启':'代理已关闭');
+}
+async function addSub(){
+  var name=tempSubName.trim(),url=tempSubUrl.trim();
+  if(!/^https?:\/\//i.test(url)){toast('链接需以 http(s):// 开头');return;}
+  toast('正在下载订阅…');var r=await ctl('sub-add '+(name?b64(name):'-')+' '+b64(url),150000),out=r.out.trim();
+  if(out.indexOf('OK')!==0){toast(out.replace(/^ERR[:：]?/,'').trim()||'添加失败');return;}
+  tempSubName='';tempSubUrl='';await ctl('apply');await refresh();toast('订阅已添加');
+}
+async function updateSub(id){toast('正在更新订阅…');var r=await ctl('sub-update '+id,150000);if(r.out.trim().indexOf('OK')===0){await ctl('apply');await refresh();toast('订阅已更新');}else toast('更新失败，旧订阅已保留');}
+async function useSub(id){await ctl('sub-use '+id);await ctl('apply');await refresh();toast('已切换订阅');}
+async function delSub(id){if(confirmDel!==id){confirmDel=id;render(false);toast('再点一次确认删除');return;}confirmDel='';await ctl('sub-del '+id);await ctl('apply');await refresh();toast('已删除');}
+async function saveApps(){var s=activeSet();await ctl('setlist '+(S.mode==='global'?'apps-direct ':'apps ')+b64(Array.from(s).sort().join('\n')));scheduleApply();}
+async function saveSiteList(type){if(type==='direct'){await ctl('setlist direct-sites '+b64(directSites.join('\n')));}else{await ctl('setlist sites '+b64(sites.join('\n')));}scheduleApply();}
+async function addSite(type){var input=type==='direct'?'#directSiteIn':'#siteIn',raw=type==='direct'?tempDirectSite:tempSite,d=normSite(raw);if(!d){toast('请输入正确域名或 IP/CIDR');return;}var arr=type==='direct'?directSites:sites;if(arr.indexOf(d)>=0){toast('已在列表中');return;}arr.push(d);if(type==='direct')tempDirectSite='';else tempSite='';await saveSiteList(type);render(false);}
+async function delSite(type,name){var arr=type==='direct'?directSites:sites;var i=arr.indexOf(name);if(i>=0)arr.splice(i,1);await saveSiteList(type);render(false);}
+async function speedTest(name){
+  toast('测速中…');
+  var path='/providers/proxies/sub/'+encodeURIComponent(name)+'/healthcheck?timeout=5000&url='+encodeURIComponent('http://www.gstatic.com/generate_204');
+  var r=await ctl('api-get '+b64(path)),ok=false;try{var j=JSON.parse(r.out);if(j&&j.delay>0){lat[name]=j.delay;ok=true;}}catch(e){}
+  if(!ok){lat[name]=0;toast('测速失败');}
+  render(false);
+}
+async function settingsAction(act){
+  if(act==='savehours'){var h=($('#autoHours')||{}).value||'24';var r=await ctl('set-autoupdate '+encodeURIComponent(h));toast(r.out.trim().indexOf('OK')===0?'已保存':'保存失败');return;}
+  if(act==='validate'){toast('检查中…');var r=await ctl('validate');toast(r.out.trim().indexOf('OK')===0?'配置有效':'配置无效，查看日志');return;}
+  if(act==='recover'){toast('正在恢复网络…');await ctl('recover');await refresh();toast('已关闭代理并清理 TUN');return;}
+  if(act==='backup'){var r=await ctl('backup');lastBackup=(r.out||'').trim();await refresh(false);toast('已备份配置');return;}
+  if(act==='connections'){toast('读取连接中…');var r=await ctl('connections');try{conns=JSON.parse(r.out||'{}');connSummary=conns;toast('已读取 '+(conns.connections||[]).length+' 条连接');}catch(e){conns=null;toast('连接读取失败');}render(false);return;}
+  if(act==='diag'){toast('读取诊断信息…');var a=await Promise.all([ctl('dns'),ctl('core-info')]);dnsInfo=parseKV(a[0].out);coreInfo=(a[1].out||'').trim().split('\n')[0];render(false);return;}
+  if(act==='coreupdate'){var u=tempCoreUrl.trim();if(!/^https?:\/\//i.test(u)){toast('请输入有效 URL');return;}toast('正在下载内核…');var r=await ctl('core-update '+b64(u),180000);await refresh(false);toast(r.out.trim().indexOf('OK')===0?'内核已更新':'更新失败，已保留旧内核');return;}
+}
+async function restoreBackup(name){
+  if(confirmRestore!==name){confirmRestore=name;render(false);toast('再点一次确认恢复备份');return;}
+  confirmRestore='';toast('正在恢复配置…');
+  var r=await ctl('restore '+name,120000);
+  await refresh(false);
+  toast(r.out.trim().indexOf('OK')===0?'配置已恢复':'恢复失败');
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest?e.target.closest('[data-act]'):null;if(!t)return;e.preventDefault();var act=t.dataset.act;
+  if(act==='node'){var nm=t.dataset.name||'自动选择',arg=nm==='自动选择'?'-':b64(nm);toast('正在切换…');ctl('node-use '+arg).then(function(){return applyNow('已切换');});}
+  else if(act==='speed')speedTest(t.dataset.name);
+  else if(act==='subadd')addSub();
+  else if(act==='subuse')useSub(t.dataset.id);
+  else if(act==='subupd')updateSub(t.dataset.id);
+  else if(act==='subdel')delSub(t.dataset.id);
+  else if(act==='siteadd')addSite('proxy');
+  else if(act==='directsiteadd')addSite('direct');
+  else if(act==='sitedel')delSite('proxy',t.dataset.name);
+  else if(act==='directsitedel')delSite('direct',t.dataset.name);
+  else if(act==='appmore'){appLimit+=80;updateAppList();}
+  else if(act==='refresh'){refresh(true).then(function(){toast('已刷新');}).catch(function(){toast('刷新失败');});}
+  else if(act==='savehours'||act==='validate'||act==='recover'||act==='backup'||act==='connections'||act==='diag'||act==='coreupdate')settingsAction(act);
+  else if(act==='restore')restoreBackup(t.dataset.name);
+});
+document.addEventListener('change',function(e){
+  var el=e.target;
+  if(el.id==='master'){setPower(el.checked);return;}
+  if(el.id==='sysSw'){sysApps=el.checked;appsLoadedKey='';appLimit=80;loadApps().then(function(){render(false);});return;}
+  if(el.id==='modeSw'){toast('正在切换模式…');ctl('set-mode '+(el.checked?'global':'whitelist')).then(function(){return refresh(false);}).then(function(){toast(el.checked?'已切换为全局代理':'已切换为白名单');});return;}
+  if(el.id==='engineSw'){toast('正在切换代理引擎…');ctl('set-engine '+(el.checked?'tproxy':'tun')).then(function(r){return refresh(false).then(function(){toast(r.out.trim().indexOf('OK')===0?'引擎已切换':'切换失败，已保留原引擎');});});return;}
+  if(el.id==='ipv6Sw'){ctl('set-ipv6 '+(el.checked?'1':'0')).then(function(){return refresh(false);}).then(function(){toast('IPv6 设置已应用');});return;}
+  if(el.dataset&&el.dataset.app){var aset=activeSet();if(el.checked)aset.add(el.dataset.app);else aset.delete(el.dataset.app);var c=$('#appCount');if(c)c.textContent=appCountText();saveApps();}
+});
+document.addEventListener('input',function(e){
+  var el=e.target;
+  if(el.id==='subName')tempSubName=el.value;else if(el.id==='subUrl')tempSubUrl=el.value;else if(el.id==='siteIn')tempSite=el.value;else if(el.id==='directSiteIn')tempDirectSite=el.value;else if(el.id==='coreUrl')tempCoreUrl=el.value;
+  else if(el.id==='appQ'){q=el.value;appLimit=80;appLimit=80;updateAppList();}
+});
+$('#seg').addEventListener('click',function(e){
+  var b=e.target.closest?e.target.closest('button[data-tab]'):null;if(!b)return;tab=b.dataset.tab;if(tab==='apps')appLimit=80;render(true);
+});
+setInterval(async function(){
+  if(document.hidden)return;
+  try{var r=await ctl('status');parseStatus(r.out);updateHeader();if((tab==='home'||tab==='settings')&&!/INPUT|TEXTAREA/.test(document.activeElement&&document.activeElement.tagName||''))render(false);}catch(e){}
+},8000);
+(async function(){
+  if(!window.ksu){$('#hdSub').textContent='请在 SukiSU / KernelSU 管理器中打开本页面';$('#view').innerHTML='<section class="card"><div class="empty">这个控制台需要模块 WebUI 环境（ksu 桥）。<br>请从管理器 → 模块 → ClashCore → Web UI 进入。</div></section>';return;}
+  try{await refresh(true);}catch(e){toast('读取失败，请确认模块已刷入并重启');}
+})();
+</script>
+</body>
+</html>

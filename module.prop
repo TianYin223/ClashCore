@@ -1,0 +1,6 @@
+id=clashcore
+name=ClashCore 分流控制台
+version=v3.1.0
+versionCode=10
+author=ClashCore
+description=系统级 mihomo 分流：仅勾选的应用与域名走代理，其余直连；模块 WebUI 配置。
