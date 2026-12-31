@@ -4,7 +4,7 @@ ClashCore 是一个面向 **KernelSU / SukiSU** 的 Android Root 模块，用系
 
 > 当前版本：**v3.1.0**  
 > 仓库：https://github.com/TianYin223/ClashCore  
-> 发布包：`ClashCore-v3.1.0.zip`
+> 发布包：[ClashCore-v3.1.0.zip](https://github.com/TianYin223/ClashCore/releases/download/v3.1.0/ClashCore-v3.1.0.zip)（GitHub Releases）
 
 ## 这是什么
 
@@ -218,10 +218,7 @@ ClashCore 不需要一直打开 Clash App。模块会在开机后由 KernelSU/Su
 ## 安装
 
 1. 确认设备已有 KernelSU / SukiSU 和 root。
-2. 在管理器里刷入：
-   ```text
-   ClashCore-v3.1.0.zip
-   ```
+2. 从 [Releases](https://github.com/TianYin223/ClashCore/releases/tag/v3.1.0) 下载并刷入 `ClashCore-v3.1.0.zip`。
 3. 重启手机。
 4. 打开管理器 → 模块 → ClashCore → WebUI。
 5. 添加 Clash 格式订阅。
@@ -243,8 +240,9 @@ ClashCore 不需要一直打开 Clash App。模块会在开机后由 KernelSU/Su
 │   └── index.html
 ├── bin/
 │   └── mihomo
-└── ClashCore-v3.1.0.zip
 ```
+
+模块发布包不放在源码树中，统一放在 GitHub Releases。
 
 ## 运行数据
 
