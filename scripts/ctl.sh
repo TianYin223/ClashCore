@@ -1093,6 +1093,34 @@ diagnose(){
   echo "error=$(cat "$LASTERR" 2>/dev/null)"
 }
 
+config_export(){
+  init_dirs
+  for _f in apps.txt apps_direct.txt app_policies.txt sites.txt direct_sites.txt mode engine ipv6 auto_update_hours dns_servers node; do
+    [ -f "$STATE/$_f" ] || : > "$STATE/$_f"
+    _b=$(base64 "$STATE/$_f" 2>/dev/null | tr -d '\r\n')
+    printf '%s|%s\n' "$_f" "$_b"
+  done
+}
+
+config_import(){
+  init_dirs
+  _in=$(b64d "${1:-}")
+  printf '%s\n' "$_in" | while IFS='|' read -r _f _v || [ -n "$_f" ]; do
+    case "$_f" in
+      apps.txt|apps_direct.txt|app_policies.txt|sites.txt|direct_sites.txt|mode|engine|ipv6|auto_update_hours|dns_servers|node)
+        printf '%s' "$_v" | base64 -d > "$STATE/$_f" 2>/dev/null
+        ;;
+    esac
+  done
+  apply >/dev/null 2>&1
+  echo "OK"
+}
+
+log_export(){
+  init_dirs
+  { tail -n 120 "$CTLLOG" 2>/dev/null; tail -n 120 "$LOG" 2>/dev/null; } | sed -E 's#https?://[^[:space:]]+#https://[REDACTED]#g; s/(token|secret|password)=[^[:space:]]+/\1=[REDACTED]/g'
+}
+
 core_info(){
   if [ -x "$BIN" ]; then
     "$BIN" -v 2>/dev/null | head -n 1
@@ -1245,6 +1273,9 @@ case "$cmd" in
   dns) dns_status ;;
   core-info) core_info ;;
   diagnose) diagnose ;;
+  export) config_export ;;
+  import) config_import "${1:-}" ;;
+  log-export) log_export ;;
   core-update) core_update "${1:-}" ;;
   tproxy-setup) tproxy_setup; echo "rc=$?" ;;
   tproxy-clean) tproxy_cleanup; echo "OK" ;;

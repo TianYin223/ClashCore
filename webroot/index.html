@@ -156,7 +156,7 @@ var TABS=['home','subs','apps','sites','settings'];
 var S={},subs=[],nodes=[],apps=[],sel=new Set(),selDirect=new Set(),sites=[],directSites=[],policies={};
 var tab='home',sysApps=false,appsLoadedKey='',q='',lat={},logText='',appLimit=80;
 try{var savedLat=JSON.parse(localStorage.getItem('clashcore_lat')||'{}');if(savedLat&&typeof savedLat==='object')lat=savedLat;}catch(e){}
-var tempSubName='',tempSubUrl='',tempSite='',tempDirectSite='',tempCoreUrl='',tempDns='',confirmDel='',confirmRestore='',lastBackup='',diagText='';
+var tempSubName='',tempSubUrl='',tempSite='',tempDirectSite='',tempCoreUrl='',tempDns='',confirmDel='',confirmRestore='',lastBackup='',diagText='',configText='';
 var backups=[],conns=null,connSummary={},dnsInfo={},coreInfo='';
 var SITE_TEMPLATES={
   telegram:{proxy:['telegram.org','t.me','telegram.me','tdesktop.com'],direct:[]},
@@ -351,6 +351,7 @@ function viewSettings(){
   }
   if(lastBackup)h+='<section class="card"><div class="pad"><div class="d">上次备份：'+esc(lastBackup)+'</div></div></section>';
   if(backups.length){h+='<div class="sec">历史备份（'+backups.length+'）</div><section class="card">'+backups.slice().reverse().map(function(b){return '<div class="row"><div class="grow"><div class="t ell">'+esc(b)+'</div></div><button class="btn sm '+(confirmRestore===b?'danger':'gray')+'" data-act="restore" data-name="'+esc(b)+'">'+(confirmRestore===b?'再点恢复':'恢复')+'</button></div>';}).join('')+'</section>';}
+  h+='<div class="sec">配置导入导出</div><section class="card pad"><textarea id="configIo" class="inp" style="min-height:100px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:11px" placeholder="这里会显示导出配置；粘贴导出内容后可导入">'+esc(configText)+'</textarea><div style="display:flex;gap:8px"><button class="btn ghost sm" data-act="exportconf">导出</button><button class="btn gray sm" data-act="importconf">导入</button><button class="btn gray sm" data-act="logexport">脱敏日志</button></div></section>';
   h+='<div class="sec">内核升级</div><section class="card pad"><input id="coreUrl" class="inp" placeholder="mihomo-...gz 或原始二进制 URL" value="'+esc(tempCoreUrl)+'" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn full gray" data-act="coreupdate">下载并更新内核</button><div class="d">失败会自动恢复旧内核；请确认来源可信。</div></section>';
   h+='<div class="sec" style="display:flex;justify-content:space-between;align-items:center"><span>服务日志</span><button class="mini" data-act="refresh">刷新</button></div><section class="card"><pre class="logbox">'+esc(logText||'（暂无）')+'</pre></section>';
   return h;
@@ -458,6 +459,9 @@ async function settingsAction(act){
   if(act==='connections'){toast('读取连接中…');var r=await ctl('connections');try{conns=JSON.parse(r.out||'{}');connSummary=conns;toast('已读取 '+(conns.connections||[]).length+' 条连接');}catch(e){conns=null;toast('连接读取失败');}render(false);return;}
   if(act==='diag'){toast('读取诊断信息…');var a=await Promise.all([ctl('dns'),ctl('core-info')]);dnsInfo=parseKV(a[0].out);coreInfo=(a[1].out||'').trim().split('\n')[0];render(false);return;}
   if(act==='diagnose'){toast('正在诊断…');var d=await ctl('diagnose');diagText=d.out||'诊断失败';render(false);toast('诊断完成');return;}
+  if(act==='exportconf'){var ex=await ctl('export');configText=(ex.out||'').trim();render(false);toast('配置已导出到文本框');return;}
+  if(act==='importconf'){var iv=($('#configIo')||{}).value||'';if(!iv.trim()){toast('请先粘贴导出内容');return;}toast('正在导入…');var ir=await ctl('import '+b64(iv),120000);configText='';await refresh(false);toast(ir.out.trim().indexOf('OK')===0?'配置已导入':'导入失败');return;}
+  if(act==='logexport'){var lr=await ctl('log-export');configText=lr.out||'';render(false);toast('日志已脱敏');return;}
   if(act==='coreupdate'){var u=tempCoreUrl.trim();if(!/^https?:\/\//i.test(u)){toast('请输入有效 URL');return;}toast('正在下载内核…');var r=await ctl('core-update '+b64(u),180000);await refresh(false);toast(r.out.trim().indexOf('OK')===0?'内核已更新':'更新失败，已保留旧内核');return;}
 }
 async function restoreBackup(name){
@@ -485,7 +489,7 @@ document.addEventListener('click',function(e){
   else if(act==='appclearselect')selectFiltered(false);
   else if(act==='template')applyTemplate(t.dataset.tpl);
   else if(act==='refresh'){refresh(true).then(function(){toast('已刷新');}).catch(function(){toast('刷新失败');});}
-  else if(act==='savehours'||act==='savedns'||act==='validate'||act==='recover'||act==='backup'||act==='connections'||act==='diag'||act==='diagnose'||act==='coreupdate')settingsAction(act);
+  else if(act==='savehours'||act==='savedns'||act==='validate'||act==='recover'||act==='backup'||act==='connections'||act==='diag'||act==='diagnose'||act==='coreupdate'||act==='exportconf'||act==='importconf'||act==='logexport')settingsAction(act);
   else if(act==='restore')restoreBackup(t.dataset.name);
 });
 document.addEventListener('change',function(e){
