@@ -90,6 +90,7 @@ ClashCore 不需要一直打开 Clash App。模块会在开机后由 KernelSU/Su
 - 备份和恢复当前状态、订阅、规则
 - 恢复网络命令可关闭代理并清理规则
 - 日志轮转
+- 原生模块更新：`module.prop` 声明 `updateJson`，管理器据此提示新版本
 - 配置应用锁，避免后台 daemon 和手动操作并发启动 mihomo
 - `action.sh` 模块快捷开关
 - 严格数据目录权限：
@@ -129,6 +130,10 @@ ClashCore 不需要一直打开 Clash App。模块会在开机后由 KernelSU/Su
 ```
 
 模块发布包不放在源码树中，统一放在 GitHub Releases。
+
+## 管理器内更新
+
+`module.prop` 中的 `updateJson` 指向仓库根目录的 `update.json`，KernelSU / SukiSU 管理器可以读取远端 `versionCode` 并在新版本发布后显示更新提示，直接下载 GitHub Releases 中的 ZIP 更新。
 
 ## 运行数据
 
