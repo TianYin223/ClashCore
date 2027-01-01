@@ -155,6 +155,7 @@ var STATE='/data/adb/clash/state';
 var TABS=['home','subs','apps','sites','settings'];
 var S={},subs=[],nodes=[],apps=[],sel=new Set(),selDirect=new Set(),sites=[],directSites=[],policies={};
 var tab='home',sysApps=false,appsLoadedKey='',q='',lat={},logText='',appLimit=80;
+try{var savedLat=JSON.parse(localStorage.getItem('clashcore_lat')||'{}');if(savedLat&&typeof savedLat==='object')lat=savedLat;}catch(e){}
 var tempSubName='',tempSubUrl='',tempSite='',tempDirectSite='',tempCoreUrl='',tempDns='',confirmDel='',confirmRestore='',lastBackup='',diagText='';
 var backups=[],conns=null,connSummary={},dnsInfo={},coreInfo='';
 var SITE_TEMPLATES={
@@ -445,6 +446,7 @@ async function speedTest(name){
   var path='/providers/proxies/sub/'+encodeURIComponent(name)+'/healthcheck?timeout=5000&url='+encodeURIComponent('http://www.gstatic.com/generate_204');
   var r=await ctl('api-get '+b64(path)),ok=false;try{var j=JSON.parse(r.out);if(j&&j.delay>0){lat[name]=j.delay;ok=true;}}catch(e){}
   if(!ok){lat[name]=0;toast('测速失败');}
+  try{localStorage.setItem('clashcore_lat',JSON.stringify(lat));}catch(e){}
   render(false);
 }
 async function settingsAction(act){
