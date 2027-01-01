@@ -54,6 +54,8 @@ init_dirs(){
   chmod 700 "$DATA" "$STATE" "$SUBS" "$RUN" "$LOGDIR" "$DATA/backups" "$PROFDIR" 2>/dev/null
   [ -f "$STATE/apps.txt" ] || : > "$STATE/apps.txt"
   [ -f "$STATE/apps_direct.txt" ] || : > "$STATE/apps_direct.txt"
+  [ -f "$STATE/app_policies.txt" ] || : > "$STATE/app_policies.txt"
+  [ -f "$STATE/dns_servers" ] || : > "$STATE/dns_servers"
   [ -f "$STATE/sites.txt" ] || : > "$STATE/sites.txt"
   [ -f "$STATE/direct_sites.txt" ] || : > "$STATE/direct_sites.txt"
   [ -f "$STATE/enabled" ] || echo 0 > "$STATE/enabled"
@@ -143,6 +145,21 @@ detect_interface(){ # 从 Android 每网络路由表找真正有默认路由的�
   esac
 }
 
+profile_key(){ # WiFi 用 SSID 哈希区分，移动网络用接口名区分
+  _iface=$(detect_interface)
+  _ssid=""
+  case "$_iface" in
+    wlan*)
+      _ssid=$(cmd wifi status 2>/dev/null | sed -n 's/.*Wifi is connected to "\(.*\)".*/\1/p' | head -n 1)
+      ;;
+  esac
+  if [ -n "$_ssid" ]; then
+    _sum=$(printf '%s' "$_ssid" | cksum 2>/dev/null | cut -d' ' -f 1)
+    if [ -n "$_sum" ]; then printf 'wifi-%s\n' "$_sum"; return 0; fi
+  fi
+  [ -n "$_iface" ] && printf '%s\n' "$_iface"
+}
+
 tproxy_cleanup(){
   if command -v iptables >/dev/null 2>&1; then
     for ch in CLASHCORE_TCP CLASHCORE_DNS CLASHCORE_UDP; do
@@ -225,16 +242,17 @@ tproxy_setup(){
 }
 
 profile_save(){ # 保存当前接口对应的应用/网站规则
-  pif="${1:-$(cat "$STATE/iface" 2>/dev/null)}"
+  pif="${1:-$(cat "$STATE/profile" 2>/dev/null)}"
+  [ -n "$pif" ] || pif=$(profile_key)
   [ -n "$pif" ] || return 0
   case "$pif" in *[!A-Za-z0-9_.-]*) return 0 ;; esac
   d="$PROFDIR/$pif"
   mkdir -p "$d" 2>/dev/null || return 0
-  cp -f "$STATE/apps.txt" "$STATE/apps_direct.txt" "$STATE/sites.txt" "$STATE/direct_sites.txt" "$STATE/ipv6" "$STATE/mode" "$d/" 2>/dev/null
+  cp -f "$STATE/apps.txt" "$STATE/apps_direct.txt" "$STATE/app_policies.txt" "$STATE/sites.txt" "$STATE/direct_sites.txt" "$STATE/ipv6" "$STATE/mode" "$d/" 2>/dev/null
 }
 
 profile_load(){ # $1 新接口 $2 旧接口；读取新接口规则，没有就继承当前规则
-  new="${1:-}"; old="${2:-$(cat "$STATE/iface" 2>/dev/null)}"
+  new="${1:-}"; old="${2:-$(cat "$STATE/profile" 2>/dev/null)}"
   [ -n "$new" ] || return 0
   case "$new" in *[!A-Za-z0-9_.-]*) return 0 ;; esac
   if [ -n "$old" ] && [ "$old" != "$new" ]; then profile_save "$old"; fi
@@ -242,13 +260,14 @@ profile_load(){ # $1 新接口 $2 旧接口；读取新接口规则，没有就�
   if [ -d "$d" ]; then
     cp -f "$d/apps.txt" "$STATE/apps.txt" 2>/dev/null
     cp -f "$d/apps_direct.txt" "$STATE/apps_direct.txt" 2>/dev/null
+    cp -f "$d/app_policies.txt" "$STATE/app_policies.txt" 2>/dev/null
     cp -f "$d/sites.txt" "$STATE/sites.txt" 2>/dev/null
     cp -f "$d/direct_sites.txt" "$STATE/direct_sites.txt" 2>/dev/null
     cp -f "$d/ipv6" "$STATE/ipv6" 2>/dev/null
     cp -f "$d/mode" "$STATE/mode" 2>/dev/null
   else
     mkdir -p "$d" 2>/dev/null
-    cp -f "$STATE/apps.txt" "$STATE/apps_direct.txt" "$STATE/sites.txt" "$STATE/direct_sites.txt" "$STATE/ipv6" "$STATE/mode" "$d/" 2>/dev/null
+    cp -f "$STATE/apps.txt" "$STATE/apps_direct.txt" "$STATE/app_policies.txt" "$STATE/sites.txt" "$STATE/direct_sites.txt" "$STATE/ipv6" "$STATE/mode" "$d/" 2>/dev/null
   fi
 }
 
@@ -319,6 +338,25 @@ emit_package_file(){ # $1 文件 $2 DIRECT|PROXY
   done < "$_pf"
 }
 
+emit_app_policies(){
+  _pf="$STATE/app_policies.txt"
+  [ -s "$_pf" ] || return 0
+  while IFS='|' read -r _pkg _pmode || [ -n "$_pkg" ]; do
+    _pkg=$(printf '%s' "$_pkg" | sed 's/[[:space:]]//g')
+    _pmode=$(printf '%s' "$_pmode" | sed 's/[[:space:]]//g')
+    [ -n "$_pkg" ] || continue
+    case "$_pkg" in *[!A-Za-z0-9._-]*) continue ;; esac
+    case "$_pmode" in
+      proxy) printf '  - PROCESS-NAME,%s,PROXY\n' "$_pkg" ;;
+      direct) printf '  - PROCESS-NAME,%s,DIRECT\n' "$_pkg" ;;
+      cn)
+        printf '  - AND,((PROCESS-NAME,%s),(GEOIP,CN)),DIRECT\n' "$_pkg"
+        printf '  - PROCESS-NAME,%s,PROXY\n' "$_pkg"
+        ;;
+    esac
+  done < "$_pf"
+}
+
 pin_node(){ # $1 订阅文件 $2 节点名 -> 只含该节点的 provider yaml
   f="${1:-}"; target="${2:-}"
   [ -s "$f" ] && [ -n "$target" ] || return 0
@@ -360,6 +398,11 @@ gen_config(){
   [ "$mode" = "global" ] || mode=whitelist
   engine=$(cat "$STATE/engine" 2>/dev/null)
   [ "$engine" = "tproxy" ] || engine=tun
+  has_cn=0
+  grep -q '|cn' "$STATE/app_policies.txt" 2>/dev/null && has_cn=1
+  dns_list=$(cat "$STATE/dns_servers" 2>/dev/null)
+  [ -n "$dns_list" ] || dns_list="223.5.5.5,119.29.29.29"
+  if printf '%s' "$dns_list" | grep -Eq '[^A-Za-z0-9.:/?=,&._-]'; then dns_list="223.5.5.5,119.29.29.29"; fi
   sub=$(cat "$STATE/current" 2>/dev/null)
   nodes=""
   subok=0
@@ -393,6 +436,7 @@ gen_config(){
     printf 'allow-lan: false\n'
     printf 'bind-address: 127.0.0.1\n'
     printf 'mode: rule\n'
+    if [ "$has_cn" = 1 ]; then printf 'geodata-mode: true\n'; fi
     if [ "$ipv6" = "1" ]; then printf 'ipv6: true\n'; else printf 'ipv6: false\n'; fi
     printf 'log-level: warning\n'
     printf 'external-controller-unix: %s\n' "$RUN/api.sock"
@@ -422,10 +466,10 @@ gen_config(){
         printf '    - %s\n' "$(yaml_q "$f")"
       done
     fi
-    printf '  default-nameserver: [223.5.5.5, 119.29.29.29]\n'
-    printf '  nameserver: [223.5.5.5, 119.29.29.29]\n'
-    printf '  proxy-server-nameserver: [223.5.5.5, 119.29.29.29]\n'
-    printf '  direct-nameserver: [223.5.5.5, 119.29.29.29]\n'
+    printf '  default-nameserver: [%s]\n' "$dns_list"
+    printf '  nameserver: [%s]\n' "$dns_list"
+    printf '  proxy-server-nameserver: [%s]\n' "$dns_list"
+    printf '  direct-nameserver: [%s]\n' "$dns_list"
     if [ "$engine" = "tproxy" ]; then
       printf 'tun:\n'
       printf '  enable: false\n'
@@ -499,6 +543,7 @@ gen_config(){
       # 节点服务器自身必须直连，否则 Android TUN 可能把出站连接重新送回 utun
       emit_subscription_servers "$SUBS/$sub.yaml"
       emit_site_file "$STATE/direct_sites.txt" DIRECT
+      emit_app_policies
       emit_package_file "$STATE/apps_direct.txt" DIRECT
       if [ "$mode" = "global" ]; then
         emit_site_file "$STATE/sites.txt" PROXY
@@ -515,7 +560,11 @@ gen_config(){
   } > "$tmp"
   mv -f "$tmp" "$CFG"
   if [ "$subok" = 1 ]; then echo 1 > "$STATE/ready"; else echo 0 > "$STATE/ready"; fi
-  profile_save "$iface"
+  pkey=$(profile_key)
+  if [ -n "$pkey" ]; then
+    printf '%s\n' "$pkey" > "$STATE/profile"
+    profile_save "$pkey"
+  fi
 }
 
 ensure_dev_node(){
@@ -576,9 +625,9 @@ start_mihomo(){
   fi
   rotate_log
   if command -v setsid >/dev/null 2>&1; then
-    setsid "$BIN" -d "$DATA" -f "$CFG" >> "$LOG" 2>&1 &
+    setsid "$BIN" -d "$DATA" -f "$CFG" 9>&- >> "$LOG" 2>&1 &
   else
-    "$BIN" -d "$DATA" -f "$CFG" >> "$LOG" 2>&1 &
+    "$BIN" -d "$DATA" -f "$CFG" 9>&- >> "$LOG" 2>&1 &
   fi
   pid=$!
   echo "$pid" > "$PIDFILE"
@@ -616,7 +665,7 @@ stop_mihomo(){
   return 0
 }
 
-apply(){
+apply_unlocked(){
   init_dirs
   old="$DATA/config.yaml.prev"
   oldif=$(cat "$STATE/iface" 2>/dev/null || true)
@@ -658,6 +707,34 @@ apply(){
     stop_mihomo
     set_error ""
   fi
+}
+
+apply(){
+  mkdir -p "$RUN" 2>/dev/null
+  _lock="$RUN/apply.lock.d"
+  _wait=0
+  while ! mkdir "$_lock" 2>/dev/null; do
+    _pid=$(cat "$_lock/pid" 2>/dev/null)
+    if [ -n "$_pid" ] && ! kill -0 "$_pid" 2>/dev/null; then
+      rm -rf "$_lock"
+      continue
+    fi
+    if [ -z "$_pid" ] && [ "$_wait" -ge 25 ]; then
+      rm -rf "$_lock"
+      continue
+    fi
+    _wait=$((_wait + 1))
+    if [ "$_wait" -ge 75 ]; then
+      log "apply busy"
+      return 1
+    fi
+    sleep 0.2
+  done
+  printf '%s\n' "$$" > "$_lock/pid"
+  apply_unlocked
+  _rc=$?
+  rm -rf "$_lock"
+  return "$_rc"
 }
 
 list_subs(){
@@ -768,6 +845,7 @@ set_list(){ # $1 apps|sites  $2 b64
   case "${1:-}" in
     apps) f="$STATE/apps.txt" ;;
     apps-direct) f="$STATE/apps_direct.txt" ;;
+    app-policies) f="$STATE/app_policies.txt" ;;
     sites) f="$STATE/sites.txt" ;;
     direct-sites) f="$STATE/direct_sites.txt" ;;
     *) echo "ERR:bad list"; return 1 ;;
@@ -824,10 +902,12 @@ status(){
   if [ -z "$node" ] || ! printf '%s\n' "$nl" | grep -Fxq -- "$node"; then node="自动选择"; fi
   acount=$(grep -c . "$STATE/apps.txt" 2>/dev/null || true)
   adcount=$(grep -c . "$STATE/apps_direct.txt" 2>/dev/null || true)
+  pcount=$(grep -c . "$STATE/app_policies.txt" 2>/dev/null || true)
   scount=$(grep -c . "$STATE/sites.txt" 2>/dev/null || true)
   dcount=$(grep -c . "$STATE/direct_sites.txt" 2>/dev/null || true)
   [ -n "$acount" ] || acount=0
   [ -n "$adcount" ] || adcount=0
+  [ -n "$pcount" ] || pcount=0
   [ -n "$scount" ] || scount=0
   subcount=$(ls "$SUBS"/*.url 2>/dev/null | wc -l | tr -d ' ')
   ver=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null)
@@ -842,6 +922,7 @@ status(){
   echo "nodes=${ncount:-0}"
   echo "apps=${acount:-0}"
   echo "apps_direct=${adcount:-0}"
+  echo "app_policies=${pcount:-0}"
   echo "sites=${scount:-0}"
   echo "direct_sites=${dcount:-0}"
   echo "subs=${subcount:-0}"
@@ -849,6 +930,7 @@ status(){
   echo "iface=$(cat "$STATE/iface" 2>/dev/null)"
   echo "ipv6=$(cat "$STATE/ipv6" 2>/dev/null || echo 0)"
   echo "autoupdate=$(cat "$STATE/auto_update_hours" 2>/dev/null || echo 24)"
+  echo "dns_servers=$(cat "$STATE/dns_servers" 2>/dev/null)"
   echo "mode=$(cat "$STATE/mode" 2>/dev/null || echo whitelist)"
   echo "engine=$(cat "$STATE/engine" 2>/dev/null || echo tun)"
   if [ -e /sys/class/net/utun ]; then echo "tun=1"; else echo "tun=0"; fi
@@ -887,6 +969,21 @@ set_autoupdate(){
   case "$h" in ''|*[!0-9]*) echo "ERR:bad hours"; return 1 ;; esac
   [ "$h" -ge 1 ] 2>/dev/null || h=24
   printf '%s\n' "$h" > "$STATE/auto_update_hours"
+  echo "OK"
+}
+
+set_dns(){
+  init_dirs
+  v=$(b64d "${1:-}" | tr -d '[:space:]')
+  if [ -z "$v" ]; then
+    printf '' > "$STATE/dns_servers"
+    apply >/dev/null 2>&1
+    echo "OK"
+    return 0
+  fi
+  if printf '%s' "$v" | grep -Eq '[^A-Za-z0-9.:/?=,&._-]'; then echo "ERR:bad DNS"; return 1; fi
+  printf '%s' "$v" > "$STATE/dns_servers"
+  apply >/dev/null 2>&1
   echo "OK"
 }
 
@@ -955,7 +1052,7 @@ backup_config(){
   ts=$(date '+%Y%m%d-%H%M%S' 2>/dev/null || echo now)
   d="$DATA/backups/$ts"
   mkdir -p "$d/state" "$d/subs" 2>/dev/null
-  cp -f "$STATE"/*.txt "$STATE"/ipv6 "$STATE"/auto_update_hours "$STATE"/node "$STATE"/current "$STATE"/secret "$STATE"/mode "$STATE"/engine "$d/state/" 2>/dev/null
+  cp -f "$STATE"/*.txt "$STATE"/ipv6 "$STATE"/auto_update_hours "$STATE"/node "$STATE"/current "$STATE"/secret "$STATE"/mode "$STATE"/engine "$STATE"/profile "$STATE"/dns_servers "$d/state/" 2>/dev/null
   cp -f "$CFG" "$d/config.yaml" 2>/dev/null
   cp -f "$DATA/pin.yaml" "$d/pin.yaml" 2>/dev/null
   cp -f "$SUBS"/*.yaml "$SUBS"/*.url "$SUBS"/*.name "$SUBS"/*.updated "$d/subs/" 2>/dev/null
@@ -976,6 +1073,24 @@ dns_status(){
   echo "private_dns_mode=$mode"
   echo "private_dns_specifier=$spec"
   echo "dns_props=$(getprop 2>/dev/null | grep -E '^\[net\.dns[0-9]*\]' | tr '\n' ' ' | sed 's/[[:space:]]*$//')"
+}
+
+diagnose(){
+  init_dirs
+  echo "version=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null)"
+  echo "enabled=$(cat "$STATE/enabled" 2>/dev/null || echo 0)"
+  echo "running=$([ -n "$(mihomo_pid 2>/dev/null || true)" ] && echo 1 || echo 0)"
+  echo "engine=$(cat "$STATE/engine" 2>/dev/null || echo tun)"
+  echo "mode=$(cat "$STATE/mode" 2>/dev/null || echo whitelist)"
+  echo "iface=$(cat "$STATE/iface" 2>/dev/null)"
+  echo "profile=$(cat "$STATE/profile" 2>/dev/null)"
+  echo "tun=$([ -e /sys/class/net/utun ] && echo 1 || echo 0)"
+  echo "nat_chains=$(iptables -t nat -S 2>/dev/null | grep -c CLASHCORE || true)"
+  echo "udp_rules=$(iptables -t nat -S CLASHCORE_UDP 2>/dev/null | grep -c REDIRECT || true)"
+  echo "ports=$(ss -ltnup 2>/dev/null | grep -E '17892|11053|7890|9090' | cut -c1-180 | tr '\n' ';')"
+  echo "geoip=$([ -s "$DATA/GeoIP.dat" ] && echo 1 || echo 0)"
+  echo "private_dns=$(settings get global private_dns_mode 2>/dev/null || echo unknown)"
+  echo "error=$(cat "$LASTERR" 2>/dev/null)"
 }
 
 core_info(){
@@ -1064,16 +1179,21 @@ daemon(){
       if ! is_running; then
         sleep 1
         if ! is_running; then
-          start_mihomo >> "$CTLLOG" 2>&1
+          apply >> "$CTLLOG" 2>&1
           rc=$?
           if [ "$rc" -ne 0 ]; then sleep 22; fi
         fi
       else
         cur=$(detect_interface)
+        curkey=$(profile_key)
         oldif=$(cat "$STATE/iface" 2>/dev/null)
-        if [ -n "$cur" ] && [ "$cur" != "$oldif" ]; then
-          log "network interface changed: ${oldif:-empty} -> $cur"
-          profile_load "$cur" "$oldif"
+        oldkey=$(cat "$STATE/profile" 2>/dev/null)
+        _need=0
+        if [ -n "$cur" ] && [ "$cur" != "$oldif" ]; then _need=1; fi
+        if [ -n "$curkey" ] && [ "$curkey" != "$oldkey" ]; then _need=1; fi
+        if [ "$_need" = "1" ]; then
+          log "network changed: ${oldif:-empty}/${oldkey:-empty} -> ${cur:-empty}/${curkey:-empty}"
+          profile_load "$curkey" "$oldkey"
           apply >/dev/null 2>&1
         else
           auto_update
@@ -1112,6 +1232,7 @@ case "$cmd" in
   gen-nodes) list_nodes ;;
   set-ipv6) set_ipv6 "${1:-0}" ;;
   set-autoupdate) set_autoupdate "${1:-24}" ;;
+  set-dns) set_dns "${1:-}" ;;
   set-mode) set_mode "${1:-whitelist}" ;;
   set-engine) set_engine "${1:-tun}" ;;
   validate) validate_cfg ;;
@@ -1123,6 +1244,7 @@ case "$cmd" in
   connections) api_get "$(printf '/connections' | base64 | tr -d '\n')" ;;
   dns) dns_status ;;
   core-info) core_info ;;
+  diagnose) diagnose ;;
   core-update) core_update "${1:-}" ;;
   tproxy-setup) tproxy_setup; echo "rc=$?" ;;
   tproxy-clean) tproxy_cleanup; echo "OK" ;;

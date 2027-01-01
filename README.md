@@ -2,9 +2,9 @@
 
 ClashCore 是一个面向 **KernelSU / SukiSU** 的 Android Root 模块，用系统级 mihomo 常驻进程实现应用级透明代理和网站分流，并提供一个浅色 Apple 风格的 WebUI 控制台。
 
-> 当前版本：**v3.1.0**  
+> 当前版本：**v4.0.0**  
 > 仓库：https://github.com/TianYin223/ClashCore  
-> 发布包：[ClashCore-v3.1.0.zip](https://github.com/TianYin223/ClashCore/releases/download/v3.1.0/ClashCore-v3.1.0.zip)（GitHub Releases）
+> 发布包：[ClashCore-v4.0.0.zip](https://github.com/TianYin223/ClashCore/releases/download/v4.0.0/ClashCore-v4.0.0.zip)（GitHub Releases）
 
 ## 这是什么
 
@@ -28,10 +28,15 @@ ClashCore 不需要一直打开 Clash App。模块会在开机后由 KernelSU/Su
 
 - 默认白名单：勾选应用走代理，未勾选应用直连
 - 可选全局代理：未勾选应用走代理，勾选应用强制直连
+- 每应用独立策略：继承 / 强制代理 / 强制直连 / 国内直连
 - 支持按 UID / 进程名匹配应用
 - 支持域名后缀、通配符、IP/CIDR
+- 规则模板：Telegram、AI 网站、流媒体、国内直连
+- 批量选择当前筛选应用
 - 节点服务器地址自动直连，避免 TUN 回环
 - 支持多个订阅和节点健康检查
+- 订阅更新失败保留旧订阅
+- WiFi SSID / 移动网络独立保存规则
 
 ### 两种代理引擎
 
@@ -69,6 +74,10 @@ ClashCore 不需要一直打开 Clash App。模块会在开机后由 KernelSU/Su
 - 大标题排版、统一圆角、卡片层次
 - iPhone 风格开关、按压反馈
 - 支持 `prefers-reduced-motion`、`prefers-reduced-transparency` 和 `prefers-contrast`
+- 一键网络诊断
+- 自定义 DNS / DoH
+- 规则命中与活动连接查看
+- 流量统计
 
 ### 稳定性
 
@@ -79,6 +88,8 @@ ClashCore 不需要一直打开 Clash App。模块会在开机后由 KernelSU/Su
 - 备份和恢复当前状态、订阅、规则
 - 恢复网络命令可关闭代理并清理规则
 - 日志轮转
+- 配置应用锁，避免后台 daemon 和手动操作并发启动 mihomo
+- `action.sh` 模块快捷开关
 - 严格数据目录权限：
   ```text
   /data/adb/clash                 700
@@ -90,7 +101,7 @@ ClashCore 不需要一直打开 Clash App。模块会在开机后由 KernelSU/Su
 ## 安装
 
 1. 确认设备已有 KernelSU / SukiSU 和 root。
-2. 从 [Releases](https://github.com/TianYin223/ClashCore/releases/tag/v3.1.0) 下载并刷入 `ClashCore-v3.1.0.zip`。
+2. 从 [Releases](https://github.com/TianYin223/ClashCore/releases/tag/v4.0.0) 下载并刷入 `ClashCore-v4.0.0.zip`。
 3. 重启手机。
 4. 打开管理器 → 模块 → ClashCore → WebUI。
 5. 添加 Clash 格式订阅。
@@ -106,6 +117,7 @@ ClashCore 不需要一直打开 Clash App。模块会在开机后由 KernelSU/Su
 ├── module.prop
 ├── customize.sh
 ├── service.sh
+├── action.sh
 ├── scripts/
 │   └── ctl.sh
 ├── webroot/

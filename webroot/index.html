@@ -92,6 +92,8 @@ body{
 .btn.warn{background:rgba(255,159,10,.14);color:#a65a00}
 .mini{font-size:12.5px;color:var(--blue);font-weight:650;padding:5px 7px;border-radius:9px;background:transparent;border:0}
 .mini:active{background:rgba(0,122,255,.10)}
+.mini.policy{font-size:11px;padding:4px 7px;border-radius:9px;background:rgba(118,118,128,.10);color:var(--secondary);white-space:nowrap}
+.mini.policy.on{background:rgba(0,122,255,.10);color:#0066d6}
 .badge{font-size:12px;font-weight:650;color:#248a3d;background:rgba(52,199,89,.13);padding:4px 9px;border-radius:9px;white-space:nowrap}
 .badge.off{color:var(--secondary);background:var(--fill)}
 .ck{width:19px;height:19px;color:var(--blue);flex:0 0 auto}
@@ -151,10 +153,16 @@ body{
 var CTL='sh /data/adb/modules/clashcore/scripts/ctl.sh';
 var STATE='/data/adb/clash/state';
 var TABS=['home','subs','apps','sites','settings'];
-var S={},subs=[],nodes=[],apps=[],sel=new Set(),selDirect=new Set(),sites=[],directSites=[];
+var S={},subs=[],nodes=[],apps=[],sel=new Set(),selDirect=new Set(),sites=[],directSites=[],policies={};
 var tab='home',sysApps=false,appsLoadedKey='',q='',lat={},logText='',appLimit=80;
-var tempSubName='',tempSubUrl='',tempSite='',tempDirectSite='',tempCoreUrl='',confirmDel='',confirmRestore='',lastBackup='';
+var tempSubName='',tempSubUrl='',tempSite='',tempDirectSite='',tempCoreUrl='',tempDns='',confirmDel='',confirmRestore='',lastBackup='',diagText='';
 var backups=[],conns=null,connSummary={},dnsInfo={},coreInfo='';
+var SITE_TEMPLATES={
+  telegram:{proxy:['telegram.org','t.me','telegram.me','tdesktop.com'],direct:[]},
+  ai:{proxy:['openai.com','chatgpt.com','anthropic.com','claude.ai','gemini.google.com'],direct:[]},
+  stream:{proxy:['youtube.com','netflix.com','spotify.com','twitch.tv','disneyplus.com'],direct:[]},
+  domestic:{proxy:[],direct:['baidu.com','qq.com','weixin.qq.com','taobao.com','jd.com','bilibili.com']}
+};
 var pmBridge=null;
 try{if(window.ksu&&typeof window.ksu.pm==='function'){var _pm=window.ksu.pm();if(_pm&&typeof _pm.listPackages==='function')pmBridge=_pm;}}catch(e){pmBridge=null;}
 
@@ -220,6 +228,8 @@ function parseLists(r){
   sites=(r[1].out||'').split('\n').filter(function(x){return x.trim();});
   directSites=(r[2].out||'').split('\n').filter(function(x){return x.trim();});
   selDirect=new Set((r[3]&&r[3].out||'').split('\n').filter(function(x){return x.trim();}));
+  policies={};
+  (r[4]&&r[4].out||'').split('\n').filter(function(x){return x.trim();}).forEach(function(l){var p=l.split('|');if(p[0]&&p[1])policies[p[0]]=p[1];});
 }
 function activeSet(){return S.mode==='global'?selDirect:sel;}
 function appCountText(){return S.mode==='global'?(selDirect.size+' 个应用直连 · 其余走代理'):(sel.size+' 个应用走代理 · 未勾选直连');}
@@ -230,7 +240,7 @@ async function refresh(animate){
   nodes=(r[2].out||'').split('\n').filter(function(x){return x.trim();});
   logText=r[3].out||'';
   backups=(r[4].out||'').split('\n').filter(function(x){return x.trim();});
-  var f=await Promise.all([sh('cat '+STATE+'/apps.txt 2>/dev/null'),sh('cat '+STATE+'/sites.txt 2>/dev/null'),sh('cat '+STATE+'/direct_sites.txt 2>/dev/null'),sh('cat '+STATE+'/apps_direct.txt 2>/dev/null')]);
+  var f=await Promise.all([sh('cat '+STATE+'/apps.txt 2>/dev/null'),sh('cat '+STATE+'/sites.txt 2>/dev/null'),sh('cat '+STATE+'/direct_sites.txt 2>/dev/null'),sh('cat '+STATE+'/apps_direct.txt 2>/dev/null'),sh('cat '+STATE+'/app_policies.txt 2>/dev/null')]);
   parseLists(f);
   await loadApps();
   render(animate!==false);
@@ -302,20 +312,22 @@ function appRows(){
   if(!list.length)return'<div class="empty">没有匹配的应用</div>';
   var h=slice.map(function(a){
     var ico=a.icon?'<img class="ico" src="'+a.icon+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':'<span class="ico ph">'+esc(String(a.label||a.pkg||'?').slice(0,1).toUpperCase())+'</span>';
-    return '<div class="row approw"><div class="ico-wrap">'+ico+'</div><div class="grow"><div class="t ell">'+esc(a.label||a.pkg)+'</div><div class="d ell">'+esc(a.pkg)+'</div></div><label class="sw"><input type="checkbox" data-app="'+esc(a.pkg)+'"'+(activeSet().has(a.pkg)?' checked':'')+'><span></span></label></div>';
+    var pm=policies[a.pkg]||'default',pl=pm==='proxy'?'代理':pm==='direct'?'直连':pm==='cn'?'国内':'继承';
+    return '<div class="row approw"><div class="ico-wrap">'+ico+'</div><div class="grow"><div class="t ell">'+esc(a.label||a.pkg)+'</div><div class="d ell">'+esc(a.pkg)+'</div></div><button class="mini policy'+(pm!=='default'?' on':'')+'" data-act="apppolicy" data-pkg="'+esc(a.pkg)+'">'+pl+'</button><label class="sw"><input type="checkbox" data-app="'+esc(a.pkg)+'"'+(activeSet().has(a.pkg)?' checked':'')+'><span></span></label></div>';
   }).join('');
   if(list.length>appLimit)h+='<div class="row"><button class="btn ghost full sm" data-act="appmore">显示更多（剩余 '+(list.length-appLimit)+'）</button></div>';
   return h;
 }
 function viewApps(){
-  return '<div class="sec">应用</div><section class="card"><div class="row"><div class="grow"><div class="t">全局代理</div><div class="d">开启后未勾选应用走代理；下方勾选的应用强制直连</div></div><label class="sw"><input type="checkbox" id="modeSw"'+(S.mode==='global'?' checked':'')+'><span></span></label></div></section><section class="card pad"><input id="appQ" class="inp" placeholder="搜索应用" value="'+esc(q)+'" autocapitalize="off" autocomplete="off"><div class="row"><div class="grow"><div class="t" style="font-size:15px">显示系统应用</div></div><label class="sw"><input type="checkbox" id="sysSw"'+(sysApps?' checked':'')+'><span></span></label></div></section><div class="sec" id="appCount">'+appCountText()+'</div><section class="card" id="appList">'+appRows()+'</section>';
+  return '<div class="sec">应用</div><section class="card"><div class="row"><div class="grow"><div class="t">全局代理</div><div class="d">开启后未勾选应用走代理；下方勾选的应用强制直连</div></div><label class="sw"><input type="checkbox" id="modeSw"'+(S.mode==='global'?' checked':'')+'><span></span></label></div></section><section class="card pad"><input id="appQ" class="inp" placeholder="搜索应用" value="'+esc(q)+'" autocapitalize="off" autocomplete="off"><div class="row"><div class="grow"><div class="t" style="font-size:15px">显示系统应用</div></div><label class="sw"><input type="checkbox" id="sysSw"'+(sysApps?' checked':'')+'><span></span></label></div><div class="row" style="gap:8px"><button class="btn ghost sm" data-act="appselectall">全选当前</button><button class="btn gray sm" data-act="appclearselect">清空当前</button></div></section><div class="sec" id="appCount">'+appCountText()+'</div><section class="card" id="appList">'+appRows()+'</section>';
 }
 function siteRows(list,type){
   if(!list.length)return '<section class="card"><div class="empty">还没有'+(type==='direct'?'直连':'代理')+'网站</div></section>';
   return '<section class="card"><div class="chips">'+list.map(function(d){return '<span class="chip '+(type==='direct'?'direct':'')+'">'+esc(d)+'<button data-act="'+(type==='direct'?'directsitedel':'sitedel')+'" data-name="'+esc(d)+'">×</button></span>';}).join('')+'</div></section>';
 }
 function viewSites(){
-  var h='<div class="sec">代理网站（'+sites.length+'）</div><section class="card pad"><input id="siteIn" class="inp" placeholder="youtube.com 或 *.example.com 或 IP/CIDR" value="'+esc(tempSite)+'" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn full" data-act="siteadd">添加代理网站</button></section>'+siteRows(sites,'proxy');
+  var h='<div class="sec">规则模板</div><section class="card"><div class="chips"><button class="btn ghost sm" data-act="template" data-tpl="telegram">Telegram</button><button class="btn ghost sm" data-act="template" data-tpl="ai">AI 网站</button><button class="btn ghost sm" data-act="template" data-tpl="stream">流媒体</button><button class="btn gray sm" data-act="template" data-tpl="domestic">国内直连</button></div></section>';
+  h+='<div class="sec">代理网站（'+sites.length+'）</div><section class="card pad"><input id="siteIn" class="inp" placeholder="youtube.com 或 *.example.com 或 IP/CIDR" value="'+esc(tempSite)+'" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn full" data-act="siteadd">添加代理网站</button></section>'+siteRows(sites,'proxy');
   h+='<div class="sec">直连网站（'+directSites.length+'）</div><section class="card pad"><input id="directSiteIn" class="inp" placeholder="baidu.com" value="'+esc(tempDirectSite)+'" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn full gray" data-act="directsiteadd">添加直连网站</button></section>'+siteRows(directSites,'direct');
   return h;
 }
@@ -323,10 +335,12 @@ function viewSettings(){
   var h='<div class="sec">高级设置</div><section class="card">';
   h+='<div class="row"><div class="grow"><div class="t">启用 IPv6</div><div class="d">默认关闭；不确定就保持关闭</div></div><label class="sw"><input type="checkbox" id="ipv6Sw"'+(S.ipv6==='1'?' checked':'')+'><span></span></label></div>';
   h+='<div class="row"><div class="grow"><div class="t">自动更新订阅</div><div class="d">每多少小时检查一次订阅</div></div><input id="autoHours" class="inp" style="width:82px;padding:8px;text-align:center" inputmode="numeric" value="'+esc(S.autoupdate||'24')+'"><span class="d">小时</span><button class="btn ghost sm" data-act="savehours">保存</button></div>';
+  h+='<div class="row"><div class="grow"><div class="t">自定义 DNS</div><div class="d">逗号分隔 IP 或 DoH URL；留空恢复默认</div></div><input id="dnsServers" class="inp" style="width:150px;padding:8px" value="'+esc(tempDns||S.dns_servers||'')+'" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn ghost sm" data-act="savedns">保存</button></div>';
   h+='<div class="row"><div class="grow"><div class="t">隐身模式（无 TUN）</div><div class="d">关闭 TUN、无 fake-IP，使用透明重定向；仅白名单模式可用</div></div><label class="sw"><input type="checkbox" id="engineSw"'+(S.engine==='tproxy'?' checked':'')+'><span></span></label></div>';
   h+='</section>';
-  h+='<div class="sec">诊断与恢复</div><section class="card"><div class="row"><div class="grow"><div class="t">配置检查</div><div class="d">用 mihomo -t 验证当前配置</div></div><button class="btn ghost sm" data-act="validate">检查</button></div><div class="row"><div class="grow"><div class="t">恢复网络</div><div class="d">关闭代理并停止 TUN（不会删除订阅）</div></div><button class="btn warn sm" data-act="recover">恢复</button></div><div class="row"><div class="grow"><div class="t">备份配置</div><div class="d">导出订阅、规则和当前配置到本机</div></div><button class="btn ghost sm" data-act="backup">备份</button></div><div class="row"><div class="grow"><div class="t">活动连接</div><div class="d">当前 mihomo 连接和流量</div></div><button class="btn ghost sm" data-act="connections">'+(conns?'刷新':'查看')+'</button></div><div class="row"><div class="grow"><div class="t">DNS / 内核信息</div><div class="d">Private DNS 与 mihomo 版本</div></div><button class="btn ghost sm" data-act="diag">读取</button></div></section>';
+  h+='<div class="sec">诊断与恢复</div><section class="card"><div class="row"><div class="grow"><div class="t">配置检查</div><div class="d">用 mihomo -t 验证当前配置</div></div><button class="btn ghost sm" data-act="validate">检查</button></div><div class="row"><div class="grow"><div class="t">恢复网络</div><div class="d">关闭代理并停止 TUN（不会删除订阅）</div></div><button class="btn warn sm" data-act="recover">恢复</button></div><div class="row"><div class="grow"><div class="t">备份配置</div><div class="d">导出订阅、规则和当前配置到本机</div></div><button class="btn ghost sm" data-act="backup">备份</button></div><div class="row"><div class="grow"><div class="t">活动连接</div><div class="d">当前 mihomo 连接和流量</div></div><button class="btn ghost sm" data-act="connections">'+(conns?'刷新':'查看')+'</button></div><div class="row"><div class="grow"><div class="t">DNS / 内核信息</div><div class="d">Private DNS 与 mihomo 版本</div></div><button class="btn ghost sm" data-act="diag">读取</button></div><div class="row"><div class="grow"><div class="t">一键诊断</div><div class="d">汇总引擎、规则、端口、DNS 状态</div></div><button class="btn ghost sm" data-act="diagnose">运行</button></div></section>';
   if(dnsInfo.private_dns_mode)h+='<section class="card">'+row('Private DNS',dnsInfo.private_dns_mode+(dnsInfo.private_dns_specifier?' · '+dnsInfo.private_dns_specifier:''))+row('DNS 属性',dnsInfo.dns_props||'未知')+(coreInfo?row('mihomo',coreInfo):'')+'</section>';
+  if(diagText)h+='<div class="sec">诊断结果</div><section class="card"><pre class="logbox">'+esc(diagText)+'</pre></section>';
   if(conns){
     var cl=(conns.connections||[]),totalD=connSummary.downloadTotal||conns.downloadTotal||0,totalU=connSummary.uploadTotal||conns.uploadTotal||0;
     h+='<div class="sec">活动连接（'+cl.length+'）· ↓'+fmtBytes(totalD)+' · ↑'+fmtBytes(totalU)+'</div><section class="card">';
@@ -398,6 +412,31 @@ async function updateSub(id){toast('正在更新订阅…');var r=await ctl('sub
 async function useSub(id){await ctl('sub-use '+id);await ctl('apply');await refresh();toast('已切换订阅');}
 async function delSub(id){if(confirmDel!==id){confirmDel=id;render(false);toast('再点一次确认删除');return;}confirmDel='';await ctl('sub-del '+id);await ctl('apply');await refresh();toast('已删除');}
 async function saveApps(){var s=activeSet();await ctl('setlist '+(S.mode==='global'?'apps-direct ':'apps ')+b64(Array.from(s).sort().join('\n')));scheduleApply();}
+async function savePolicies(){
+  var lines=[];Object.keys(policies).forEach(function(p){if(policies[p]&&policies[p]!=='default')lines.push(p+'|'+policies[p]);});
+  await ctl('setlist app-policies '+b64(lines.sort().join('\n')));
+  scheduleApply();
+}
+async function cyclePolicy(pkg){
+  var order=['default','proxy','direct','cn'],cur=policies[pkg]||'default',i=order.indexOf(cur);
+  var next=order[(i+1)%order.length];
+  if(next==='default')delete policies[pkg];else policies[pkg]=next;
+  await savePolicies();render(false);
+  toast(next==='default'?'已恢复继承策略':next==='proxy'?'已设为强制代理':next==='direct'?'已设为强制直连':'已设为国内直连');
+}
+async function selectFiltered(add){
+  var list=appFiltered(),aset=activeSet();
+  list.forEach(function(a){if(add)aset.add(a.pkg);else aset.delete(a.pkg);});
+  var c=$('#appCount');if(c)c.textContent=appCountText();await saveApps();render(false);
+}
+async function applyTemplate(name){
+  var t=SITE_TEMPLATES[name];if(!t)return;
+  t.proxy.forEach(function(d){if(sites.indexOf(d)<0)sites.push(d);});
+  t.direct.forEach(function(d){if(directSites.indexOf(d)<0)directSites.push(d);});
+  await ctl('setlist sites '+b64(sites.join('\n')));
+  await ctl('setlist direct-sites '+b64(directSites.join('\n')));
+  scheduleApply();render(false);toast('模板已应用');
+}
 async function saveSiteList(type){if(type==='direct'){await ctl('setlist direct-sites '+b64(directSites.join('\n')));}else{await ctl('setlist sites '+b64(sites.join('\n')));}scheduleApply();}
 async function addSite(type){var input=type==='direct'?'#directSiteIn':'#siteIn',raw=type==='direct'?tempDirectSite:tempSite,d=normSite(raw);if(!d){toast('请输入正确域名或 IP/CIDR');return;}var arr=type==='direct'?directSites:sites;if(arr.indexOf(d)>=0){toast('已在列表中');return;}arr.push(d);if(type==='direct')tempDirectSite='';else tempSite='';await saveSiteList(type);render(false);}
 async function delSite(type,name){var arr=type==='direct'?directSites:sites;var i=arr.indexOf(name);if(i>=0)arr.splice(i,1);await saveSiteList(type);render(false);}
@@ -410,11 +449,13 @@ async function speedTest(name){
 }
 async function settingsAction(act){
   if(act==='savehours'){var h=($('#autoHours')||{}).value||'24';var r=await ctl('set-autoupdate '+encodeURIComponent(h));toast(r.out.trim().indexOf('OK')===0?'已保存':'保存失败');return;}
+  if(act==='savedns'){var dn=($('#dnsServers')||{}).value||'';var r=await ctl('set-dns '+b64(dn));tempDns='';await refresh(false);toast(r.out.trim().indexOf('OK')===0?'DNS 已保存':'DNS 设置失败');return;}
   if(act==='validate'){toast('检查中…');var r=await ctl('validate');toast(r.out.trim().indexOf('OK')===0?'配置有效':'配置无效，查看日志');return;}
   if(act==='recover'){toast('正在恢复网络…');await ctl('recover');await refresh();toast('已关闭代理并清理 TUN');return;}
   if(act==='backup'){var r=await ctl('backup');lastBackup=(r.out||'').trim();await refresh(false);toast('已备份配置');return;}
   if(act==='connections'){toast('读取连接中…');var r=await ctl('connections');try{conns=JSON.parse(r.out||'{}');connSummary=conns;toast('已读取 '+(conns.connections||[]).length+' 条连接');}catch(e){conns=null;toast('连接读取失败');}render(false);return;}
   if(act==='diag'){toast('读取诊断信息…');var a=await Promise.all([ctl('dns'),ctl('core-info')]);dnsInfo=parseKV(a[0].out);coreInfo=(a[1].out||'').trim().split('\n')[0];render(false);return;}
+  if(act==='diagnose'){toast('正在诊断…');var d=await ctl('diagnose');diagText=d.out||'诊断失败';render(false);toast('诊断完成');return;}
   if(act==='coreupdate'){var u=tempCoreUrl.trim();if(!/^https?:\/\//i.test(u)){toast('请输入有效 URL');return;}toast('正在下载内核…');var r=await ctl('core-update '+b64(u),180000);await refresh(false);toast(r.out.trim().indexOf('OK')===0?'内核已更新':'更新失败，已保留旧内核');return;}
 }
 async function restoreBackup(name){
@@ -437,8 +478,12 @@ document.addEventListener('click',function(e){
   else if(act==='sitedel')delSite('proxy',t.dataset.name);
   else if(act==='directsitedel')delSite('direct',t.dataset.name);
   else if(act==='appmore'){appLimit+=80;updateAppList();}
+  else if(act==='apppolicy')cyclePolicy(t.dataset.pkg);
+  else if(act==='appselectall')selectFiltered(true);
+  else if(act==='appclearselect')selectFiltered(false);
+  else if(act==='template')applyTemplate(t.dataset.tpl);
   else if(act==='refresh'){refresh(true).then(function(){toast('已刷新');}).catch(function(){toast('刷新失败');});}
-  else if(act==='savehours'||act==='validate'||act==='recover'||act==='backup'||act==='connections'||act==='diag'||act==='coreupdate')settingsAction(act);
+  else if(act==='savehours'||act==='savedns'||act==='validate'||act==='recover'||act==='backup'||act==='connections'||act==='diag'||act==='diagnose'||act==='coreupdate')settingsAction(act);
   else if(act==='restore')restoreBackup(t.dataset.name);
 });
 document.addEventListener('change',function(e){
@@ -452,7 +497,7 @@ document.addEventListener('change',function(e){
 });
 document.addEventListener('input',function(e){
   var el=e.target;
-  if(el.id==='subName')tempSubName=el.value;else if(el.id==='subUrl')tempSubUrl=el.value;else if(el.id==='siteIn')tempSite=el.value;else if(el.id==='directSiteIn')tempDirectSite=el.value;else if(el.id==='coreUrl')tempCoreUrl=el.value;
+  if(el.id==='subName')tempSubName=el.value;else if(el.id==='subUrl')tempSubUrl=el.value;else if(el.id==='siteIn')tempSite=el.value;else if(el.id==='directSiteIn')tempDirectSite=el.value;else if(el.id==='coreUrl')tempCoreUrl=el.value;else if(el.id==='dnsServers')tempDns=el.value;
   else if(el.id==='appQ'){q=el.value;appLimit=80;appLimit=80;updateAppList();}
 });
 $('#seg').addEventListener('click',function(e){
