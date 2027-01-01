@@ -466,9 +466,9 @@ gen_config(){
         printf '    - %s\n' "$(yaml_q "$f")"
       done
     fi
-    printf '  default-nameserver: [%s]\n' "$dns_list"
+    printf '  default-nameserver: [223.5.5.5,119.29.29.29]\n'
     printf '  nameserver: [%s]\n' "$dns_list"
-    printf '  proxy-server-nameserver: [%s]\n' "$dns_list"
+    printf '  proxy-server-nameserver: [223.5.5.5,119.29.29.29]\n'
     printf '  direct-nameserver: [%s]\n' "$dns_list"
     if [ "$engine" = "tproxy" ]; then
       printf 'tun:\n'
