@@ -4,4 +4,4 @@ version=v4.0.0
 versionCode=11
 author=ClashCore
 description=系统级 mihomo 分流：仅勾选的应用与域名走代理，其余直连；模块 WebUI 配置。
-updateJson=https://ghproxy.net/https://raw.githubusercontent.com/TianYin223/ClashCore/main/update.json
+updateJson=https://github.com/TianYin223/ClashCore/releases/latest/download/update.json
